@@ -1,0 +1,191 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { motion } from 'motion/react'
+import { cn } from '@/lib/utils'
+
+const TYPEWRITER_ITEMS = [
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-jaini-purva)]' },
+  { text: 'अंकुरण',   fontClass: 'font-[family-name:var(--font-yatra-one)]' },
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-heading)]' },       // Playfair Display
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-montserrat)] uppercase tracking-[0.2em]' },
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-cinzel)]' },
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-pacifico)]' },
+  { text: 'अंकुरण',   fontClass: 'font-[family-name:var(--font-kalam)]' },
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-amita)]' },
+  { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-oswald)] uppercase tracking-[0.15em]' },
+];
+
+export function AnkuranSection() {
+  const [timeLeft, setTimeLeft] = useState({
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 0
+  });
+
+  const [typewriterState, setTypewriterState] = useState({
+    text: '',
+    itemIndex: 0,
+    isDeleting: false,
+    isPaused: false,
+  });
+
+  useEffect(() => {
+    let timeout: NodeJS.Timeout;
+    const currentItem = TYPEWRITER_ITEMS[typewriterState.itemIndex];
+    const fullText = currentItem.text;
+
+    if (typewriterState.isPaused) {
+      timeout = setTimeout(() => {
+        setTypewriterState(prev => ({ ...prev, isPaused: false, isDeleting: true }));
+      }, 1250); // halved from 2500ms
+    } else if (typewriterState.isDeleting) {
+      if (typewriterState.text === '') {
+        setTypewriterState(prev => ({
+          ...prev,
+          isDeleting: false,
+          itemIndex: (prev.itemIndex + 1) % TYPEWRITER_ITEMS.length
+        }));
+      } else {
+        timeout = setTimeout(() => {
+          setTypewriterState(prev => ({ ...prev, text: fullText.substring(0, prev.text.length - 1) }));
+        }, 30); // faster deletion (was 50)
+      }
+    } else {
+      if (typewriterState.text === fullText) {
+        setTypewriterState(prev => ({ ...prev, isPaused: true }));
+      } else {
+        timeout = setTimeout(() => {
+          setTypewriterState(prev => ({ ...prev, text: fullText.substring(0, prev.text.length + 1) }));
+        }, 80); // faster typing (was 150)
+      }
+    }
+
+    return () => clearTimeout(timeout);
+  }, [typewriterState]);
+
+  useEffect(() => {
+    const targetDate = new Date('2027-03-15T00:00:00')
+
+    const interval = setInterval(() => {
+      const now = new Date()
+      const difference = targetDate.getTime() - now.getTime()
+
+      if (difference <= 0) {
+        clearInterval(interval)
+        return
+      }
+
+      setTimeLeft({
+        days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+        hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
+        minutes: Math.floor((difference / 1000 / 60) % 60),
+        seconds: Math.floor((difference / 1000) % 60)
+      })
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [])
+
+  return (
+    <section className="w-full py-24 md:py-32 cinematic-dark overflow-hidden flex flex-col items-center justify-center relative">
+      <div className="container px-4 md:px-6 relative z-10 flex flex-col items-center text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 50 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.4 }}
+          className="flex flex-col items-center w-full gap-8 md:gap-12 mb-16"
+        >
+          {/* Typewriter Text on Top */}
+          <div className="flex flex-col items-center justify-center w-full">
+            <div className="min-h-[120px] md:min-h-[160px] lg:min-h-[200px] flex items-center justify-center w-full mb-4">
+              <h2 className={cn(
+                "text-6xl md:text-8xl lg:text-[10rem] text-[#FFF0F5] tracking-tight text-center mx-auto transition-all duration-300",
+                TYPEWRITER_ITEMS[typewriterState.itemIndex].fontClass
+              )}>
+                {typewriterState.text || '\u00A0'}
+              </h2>
+            </div>
+            <p className="text-xl md:text-3xl text-[#FF8DA1] font-light tracking-wide mt-0">
+              The Annual Social Responsibility Festival
+            </p>
+          </div>
+
+          {/* Horizontal Video Reel */}
+          <div className="relative w-full max-w-4xl lg:max-w-5xl mx-auto aspect-video rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/10">
+            <video 
+              autoPlay 
+              loop 
+              muted 
+              playsInline 
+              className="absolute inset-0 w-full h-full object-cover"
+              src="https://res.cloudinary.com/qlikxol5/video/upload/f_auto,q_auto/v1790718367/websitevideo.mp4" 
+            />
+          </div>
+        </motion.div>
+
+        <motion.div 
+          className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-24 w-full max-w-4xl"
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true }}
+          variants={{
+            hidden: { opacity: 0 },
+            visible: {
+              opacity: 1,
+              transition: {
+                staggerChildren: 0.2
+              }
+            }
+          }}
+        >
+          {[
+            { label: 'Days', value: timeLeft.days },
+            { label: 'Hours', value: timeLeft.hours },
+            { label: 'Minutes', value: timeLeft.minutes },
+            { label: 'Seconds', value: timeLeft.seconds }
+          ].map((item, index) => (
+            <motion.div
+              key={index}
+              variants={{
+                hidden: { opacity: 0, scale: 0.8 },
+                visible: { opacity: 1, scale: 1, transition: { type: "spring" } }
+              }}
+              className="border border-[#FF8DA1]/30 bg-white/5 backdrop-blur-sm rounded-2xl p-6 flex flex-col items-center justify-center aspect-square"
+            >
+              <span className="text-4xl md:text-6xl font-[family-name:var(--font-heading)] text-[#FFF0F5] mb-2">
+                {String(item.value).padStart(2, '0')}
+              </span>
+              <span className="text-sm md:text-base text-[#FF8DA1]/80 uppercase tracking-widest font-sans">
+                {item.label}
+              </span>
+            </motion.div>
+          ))}
+        </motion.div>
+
+        <div className="w-full max-w-5xl overflow-hidden mt-8 marquee-container">
+          <div className="marquee-track flex items-center">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div 
+                key={i} 
+                className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
+              >
+                Sponsor {i}
+              </div>
+            ))}
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div 
+                key={`clone-${i}`} 
+                className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
+              >
+                Sponsor {i}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

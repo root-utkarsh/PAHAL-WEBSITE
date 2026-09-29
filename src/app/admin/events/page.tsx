@@ -1,0 +1,245 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+export default function EventsAdminPage() {
+  const [events, setEvents] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState({
+    title: '',
+    category: 'sunday_visit',
+    description: '',
+    event_date: '',
+    is_featured: false,
+    image_url: '',
+  });
+
+  const supabase = createClient();
+
+  const fetchEvents = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('events')
+      .select('*')
+      .order('event_date', { ascending: false });
+      
+    if (data) setEvents(data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  const handleOpenDialog = (event?: any) => {
+    if (event) {
+      setEditingId(event.id);
+      setFormData({
+        title: event.title,
+        category: event.category,
+        description: event.description,
+        event_date: event.event_date.split('T')[0],
+        is_featured: event.is_featured,
+        image_url: event.image_url || '',
+      });
+    } else {
+      setEditingId(null);
+      setFormData({
+        title: '',
+        category: 'sunday_visit',
+        description: '',
+        event_date: '',
+        is_featured: false,
+        image_url: '',
+      });
+    }
+    setIsDialogOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId) {
+      await supabase.from('events').update(formData).eq('id', editingId);
+    } else {
+      await supabase.from('events').insert([formData]);
+    }
+    setIsDialogOpen(false);
+    fetchEvents();
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirm('Are you sure you want to delete this event?')) {
+      await supabase.from('events').delete().eq('id', id);
+      fetchEvents();
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-heading font-bold text-[#880E4F]">Manage Events</h2>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger>
+            <Button onClick={() => handleOpenDialog()} className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white">
+              Add Event
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editingId ? 'Edit Event' : 'Create Event'}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="title">Title</Label>
+                <Input
+                  id="title"
+                  required
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="category">Category</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(val) => setFormData({ ...formData, category: val ?? '' })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sunday_visit">Sunday Visit</SelectItem>
+                    <SelectItem value="mega_drive">Mega Drive</SelectItem>
+                    <SelectItem value="ankuran">Ankuran</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="date">Event Date</Label>
+                <Input
+                  id="date"
+                  type="date"
+                  required
+                  value={formData.event_date}
+                  onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  required
+                  rows={4}
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="image">Image URL</Label>
+                <Input
+                  id="image"
+                  value={formData.image_url}
+                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="featured"
+                  checked={formData.is_featured}
+                  onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
+                  className="w-4 h-4 rounded border-gray-300 text-[#880E4F] focus:ring-[#FF8DA1]"
+                />
+                <Label htmlFor="featured">Featured Event</Label>
+              </div>
+              <div className="flex justify-end space-x-2 pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white">
+                  Save
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-[#FF8DA1]/30 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-[#FFF0F5] text-[#880E4F] font-semibold">
+              <tr>
+                <th className="px-6 py-4">Title</th>
+                <th className="px-6 py-4">Category</th>
+                <th className="px-6 py-4">Date</th>
+                <th className="px-6 py-4">Featured</th>
+                <th className="px-6 py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">Loading events...</td>
+                </tr>
+              ) : events.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No events found.</td>
+                </tr>
+              ) : (
+                events.map((event) => (
+                  <tr key={event.id} className="border-b border-gray-100 hover:bg-gray-50">
+                    <td className="px-6 py-4 font-medium">{event.title}</td>
+                    <td className="px-6 py-4">
+                      <Badge variant="outline" className="bg-[#FFF0F5] text-[#880E4F] border-[#FF8DA1]">
+                        {event.category.replace('_', ' ')}
+                      </Badge>
+                    </td>
+                    <td className="px-6 py-4">{new Date(event.event_date).toLocaleDateString()}</td>
+                    <td className="px-6 py-4">
+                      {event.is_featured ? (
+                        <Badge className="bg-[#FF8DA1] text-[#880E4F]">Yes</Badge>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => handleOpenDialog(event)}>
+                        Edit
+                      </Button>
+                      <Button variant="destructive" size="sm" onClick={() => handleDelete(event.id)}>
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
