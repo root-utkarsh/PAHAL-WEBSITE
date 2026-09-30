@@ -53,14 +53,15 @@ export function HeroSection() {
                 Join our mission to bring light to the lives of the underprivileged through education, health camps, and community drives. Together, we can make a difference.
               </p>
             </div>
-            <div className="flex flex-col gap-2 min-[400px]:flex-row">
-              <motion.button
+            <div className="flex flex-col gap-4 min-[400px]:flex-row">
+              <motion.a
+                href="#action-center"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="inline-flex h-12 items-center justify-center rounded-md bg-[#880E4F] px-8 text-sm font-medium text-white shadow transition-colors hover:bg-[#880E4F]/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
               >
                 Join Our Mission
-              </motion.button>
+              </motion.a>
             </div>
           </motion.div>
 

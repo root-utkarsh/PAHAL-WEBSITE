@@ -72,8 +72,8 @@ export function Navbar() {
             </a>
           ))}
           <a
-            href="#donate"
-            onClick={(e) => handleLinkClick(e, '#donate')}
+            href="#action-center"
+            onClick={(e) => handleLinkClick(e, '#action-center')}
             className="px-5 py-2 rounded-full bg-[#880E4F] text-white text-sm font-medium hover:bg-[#880E4F]/90 transition-colors"
           >
             Donate
@@ -113,8 +113,8 @@ export function Navbar() {
               <motion.a
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                href="#donate"
-                onClick={(e) => handleLinkClick(e, '#donate')}
+                href="#action-center"
+                onClick={(e) => handleLinkClick(e, '#action-center')}
                 className="mt-4 px-6 py-3 text-center rounded-full bg-[#880E4F] text-white text-lg font-medium"
               >
                 Donate Now
