@@ -90,7 +90,7 @@ export function AnkuranSection() {
 
   return (
     <section className="w-full py-24 md:py-32 cinematic-dark overflow-hidden flex flex-col items-center justify-center relative">
-      <div className="container px-4 md:px-6 relative z-10 flex flex-col items-center text-center">
+      <div className="w-full px-4 md:px-8 md:max-w-2xl lg:max-w-4xl mx-auto relative z-10 flex flex-col items-center text-center">
         <motion.div
           initial={{ opacity: 0, y: 50 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -102,10 +102,11 @@ export function AnkuranSection() {
           <div className="flex flex-col items-center justify-center w-full">
             <div className="min-h-[120px] md:min-h-[160px] lg:min-h-[200px] flex items-center justify-center w-full mb-4">
               <h2 className={cn(
-                "text-6xl md:text-8xl lg:text-[10rem] text-[#FFF0F5] tracking-tight text-center mx-auto transition-all duration-300",
+                "text-5xl sm:text-6xl md:text-8xl lg:text-[10rem] font-extrabold text-[#FFF0F5] tracking-tight text-center mx-auto transition-all duration-300 flex items-center justify-center whitespace-nowrap",
                 TYPEWRITER_ITEMS[typewriterState.itemIndex].fontClass
               )}>
-                {typewriterState.text || '\u00A0'}
+                <span>{typewriterState.text || '\u00A0'}</span>
+                <span className="inline-block shrink-0 w-3 md:w-4 lg:w-5 h-[0.85em] bg-yellow-400 animate-pulse ml-4 md:ml-6 lg:ml-8"></span>
               </h2>
             </div>
             <p className="text-xl md:text-3xl text-[#FF8DA1] font-light tracking-wide mt-0">

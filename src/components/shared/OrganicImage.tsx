@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import React from 'react';
 
@@ -22,18 +21,18 @@ export function OrganicImage({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl group transition-transform duration-500 hover:scale-[1.02]',
+        'relative overflow-hidden rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl group transition-transform duration-500 hover:scale-[1.02] bg-gray-200',
         className
       )}
+      style={!fill && width && height ? { width, height } : undefined}
     >
-      <Image
+      <img
         src={src}
         alt={alt}
         width={width}
         height={height}
-        fill={fill}
-        className={cn('object-cover', { 'w-full h-full': fill })}
-        sizes={fill ? '(max-width: 768px) 100vw, 50vw' : undefined}
+        className={cn('object-cover bg-gray-200', { 'w-full h-full': fill, 'absolute inset-0': fill })}
+        onError={(e) => { e.currentTarget.src = "/placeholder-event.png"; }}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 export type Event = {
   id: string;
   title: string;
-  category: "sunday_visit" | "mega_drive" | "ankuran";
+  category: "sunday_visit" | "mega_drive" | "ankuran" | "guest_lecture" | "awareness_event";
   description: string | null;
   event_date: string;
   image_url: string | null;

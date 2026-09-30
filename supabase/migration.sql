@@ -11,7 +11,7 @@
 CREATE TABLE IF NOT EXISTS events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('sunday_visit', 'mega_drive', 'ankuran')),
+  category TEXT NOT NULL CHECK (category IN ('sunday_visit', 'mega_drive', 'ankuran', 'guest_lecture', 'awareness_event')),
   description TEXT,
   event_date DATE NOT NULL,
   image_url TEXT,

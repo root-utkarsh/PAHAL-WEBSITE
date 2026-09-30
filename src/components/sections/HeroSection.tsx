@@ -70,8 +70,12 @@ export function HeroSection() {
             transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
             className="flex items-center justify-center lg:justify-end"
           >
-            <div className="w-full max-w-md lg:max-w-none aspect-[4/5] min-h-[400px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gradient-to-br from-[#FF8DA1] to-[#880E4F] shadow-2xl relative overflow-hidden">
-              {/* Image would go here, currently a gradient placeholder */}
+            <div className="w-full max-w-md lg:max-w-none aspect-[4/5] min-h-[400px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-2xl relative overflow-hidden">
+              <img 
+                src="https://via.placeholder.com/600x800/FFF0F5/880E4F?text=Pahal+Hero" 
+                alt="Pahal NGO Community Impact" 
+                className="w-full h-full object-cover bg-gray-200" 
+              />
               <div className="absolute inset-0 bg-black/10 mix-blend-overlay"></div>
             </div>
           </motion.div>

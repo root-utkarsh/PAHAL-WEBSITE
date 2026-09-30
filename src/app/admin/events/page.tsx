@@ -133,6 +133,8 @@ export default function EventsAdminPage() {
                     <SelectItem value="sunday_visit">Sunday Visit</SelectItem>
                     <SelectItem value="mega_drive">Mega Drive</SelectItem>
                     <SelectItem value="ankuran">Ankuran</SelectItem>
+                    <SelectItem value="guest_lecture">Guest Lecture</SelectItem>
+                    <SelectItem value="awareness_event">Awareness Event</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
