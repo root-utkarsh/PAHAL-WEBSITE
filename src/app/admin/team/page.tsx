@@ -147,7 +147,7 @@ export default function TeamAdminPage() {
                     value={formData.status}
                     onValueChange={(val) => setFormData({ ...formData, status: val ?? '' })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="status">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -236,10 +236,10 @@ export default function TeamAdminPage() {
                     </td>
                     <td className="px-6 py-4">{member.display_order}</td>
                     <td className="px-6 py-4 text-right space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenDialog(member)}>
+                      <Button variant="outline" size="sm" aria-label={`Edit ${member.name}`} onClick={() => handleOpenDialog(member)}>
                         Edit
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(member.id)}>
+                      <Button variant="destructive" size="sm" aria-label={`Delete ${member.name}`} onClick={() => handleDelete(member.id)}>
                         Delete
                       </Button>
                     </td>

@@ -3,7 +3,10 @@ import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/sections/HeroSection";
 import { ImpactTimeline } from "@/components/sections/ImpactTimeline";
 import { MegaDriveCards } from "@/components/sections/MegaDriveCards";
-import { AnkuranSection } from "@/components/sections/AnkuranSection";
+import { AwarenessHighlight } from "@/components/sections/AwarenessHighlight";
+import { AdoptACause } from "@/components/sections/AdoptACause";
+import { AnkuranTeaser } from "@/components/sections/AnkuranTeaser";
+import { FindYourWing } from "@/components/sections/FindYourWing";
 import { ActionCenter } from "@/components/sections/ActionCenter";
 import { TeamGrid } from "@/components/sections/TeamGrid";
 import { AlumniWall } from "@/components/sections/AlumniWall";
@@ -36,31 +39,54 @@ export default async function Home() {
     .select("*")
     .order("year", { ascending: false });
 
-  // Fetch events
+  // Fetch events (ordered newest first)
   const { data: events } = await supabase
     .from("events")
     .select("*")
     .order("event_date", { ascending: false });
 
-  // Separate events based on category
-  const sundayVisits = events?.filter(e => e.category === 'Sunday Visit') || [];
-  const megaDrives = events?.filter(e => e.category !== 'Sunday Visit') || [];
+  // Fetch active Adopt a Cause campaigns
+  const { data: causes } = await supabase
+    .from("causes")
+    .select("*")
+    .eq("is_active", true)
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: false });
+
+  const allEvents = events || [];
+
+  // Categorize events cleanly across the 4 pillars
+  const sundayVisits = allEvents.filter(
+    (e) => e.category === "sunday_visit" || e.category === "Sunday Visit"
+  );
+  const bloodDonations = allEvents.filter(
+    (e) =>
+      e.category === "blood_donation" ||
+      (e.category === "mega_drive" && e.title.toLowerCase().includes("blood"))
+  );
+  const megaEvents = allEvents.filter(
+    (e) =>
+      e.category === "mega_drive" && !e.title.toLowerCase().includes("blood")
+  );
+  const awarenessSessions = allEvents.filter(
+    (e) => e.category === "awareness_event"
+  );
 
   return (
     <>
       <Navbar />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero with overlapping stats card */}
-        <section id="about">
+        <div id="about">
           <HeroSection />
-        </section>
+        </div>
 
-        {/* Impact Ecosystem: Timeline + Mega Drives */}
-        <section id="impact" className="py-20 bg-background">
-          <div className="container mx-auto px-4 md:px-6">
-            <div className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-[family-name:var(--font-heading)] font-bold text-[#880E4F] mb-4">
+        {/* Impact Ecosystem: Sunday Visits, Mega Events, Blood Donation & Last Awareness Session */}
+        <section id="impact" aria-labelledby="impact-heading" className="py-20 bg-background">
+          <div className="container mx-auto px-4 md:px-6 space-y-16">
+            <div className="text-center">
+              <h2 id="impact-heading" className="text-4xl md:text-5xl font-[family-name:var(--font-heading)] font-bold text-[#880E4F] mb-4">
                 Our Impact Ecosystem
               </h2>
               <p className="text-lg text-[#880E4F]/70 max-w-2xl mx-auto">
@@ -68,32 +94,52 @@ export default async function Home() {
               </p>
             </div>
 
-            <div className="grid lg:grid-cols-2 gap-12 lg:gap-16">
-              {/* Left: Sunday Visits Timeline */}
-              <div>
-                <ImpactTimeline events={sundayVisits} />
-              </div>
+            {/* 1. Sunday Visits */}
+            <ImpactTimeline events={sundayVisits} />
 
-              {/* Right: Mega Drive Cards */}
-              <div>
-                <MegaDriveCards events={megaDrives} />
-              </div>
-            </div>
+            {/* 2. Mega Events */}
+            <MegaDriveCards
+              events={megaEvents}
+              title="Mega Events"
+              subtitle="Large-scale campus and community drives creating lasting change."
+              headingId="mega-events-heading"
+              emptyMessage="Mega Events will appear here once added in the admin panel."
+              className="bg-[#FFF0F5]"
+            />
+
+            {/* 3. Blood Donation Drives */}
+            <MegaDriveCards
+              events={bloodDonations}
+              title="Blood Donation Drives"
+              subtitle="Life-saving blood donation camps organized with Red Cross and regional hospitals."
+              headingId="blood-donation-heading"
+              emptyMessage="Blood Donation camps will appear here once added under Blood Donation in the admin panel."
+              className="bg-rose-50/70 border border-[#FF8DA1]/20"
+            />
+
+            {/* 4. Last Awareness Session */}
+            <AwarenessHighlight events={awarenessSessions} />
           </div>
         </section>
 
-        {/* Ankuran Fest — Cinematic Dark Section */}
-        <section id="ankuran">
-          <AnkuranSection />
-        </section>
+        {/* Adopt a Cause — Real-Time In-Kind Need Tracker */}
+        <AdoptACause initialCauses={causes || []} />
+
+        {/* Compact Ankuran Teaser linking to dedicated /ankuran page */}
+        <div id="ankuran">
+          <AnkuranTeaser />
+        </div>
+
+        {/* Find Your Wing — 4-Wing Role Matcher */}
+        <FindYourWing />
 
         {/* Action Center — Tabbed Forms */}
-        <section id="get-involved">
-          <ActionCenter />
-        </section>
+        <div id="get-involved">
+          <ActionCenter events={allEvents} />
+        </div>
 
         {/* People: Core Team + Alumni + Achievements */}
-        <section id="team" className="py-20 bg-background">
+        <div id="team" className="py-20 bg-background">
           <div className="container mx-auto px-4 md:px-6">
             <TeamGrid teamMembers={teamMembers || []} />
 
@@ -105,7 +151,7 @@ export default async function Home() {
               <Achievements achievements={achievements || []} />
             </div>
           </div>
-        </section>
+        </div>
       </main>
 
       <Footer />

@@ -271,3 +271,17 @@
 .hide-scrollbar::-webkit-scrollbar {
     display: none;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .marquee-track {
+        animation: none;
+    }
+
+    .typing-cursor {
+        animation: none;
+    }
+}

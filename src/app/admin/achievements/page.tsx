@@ -176,10 +176,10 @@ export default function AchievementsAdminPage() {
                     <td className="px-6 py-4">{achievement.awarding_body}</td>
                     <td className="px-6 py-4">{achievement.year}</td>
                     <td className="px-6 py-4 text-right space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenDialog(achievement)}>
+                      <Button variant="outline" size="sm" aria-label={`Edit ${achievement.title}`} onClick={() => handleOpenDialog(achievement)}>
                         Edit
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(achievement.id)}>
+                      <Button variant="destructive" size="sm" aria-label={`Delete ${achievement.title}`} onClick={() => handleDelete(achievement.id)}>
                         Delete
                       </Button>
                     </td>

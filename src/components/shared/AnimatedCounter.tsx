@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useInView, animate } from 'motion/react';
+import { useInView, animate, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 interface AnimatedCounterProps {
@@ -12,9 +12,15 @@ interface AnimatedCounterProps {
 export function AnimatedCounter({ value, className }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-50px' });
-  const [displayValue, setDisplayValue] = useState('0');
+  const shouldReduceMotion = useReducedMotion();
+  const [displayValue, setDisplayValue] = useState(shouldReduceMotion ? value : '0');
 
   useEffect(() => {
+    if (shouldReduceMotion) {
+      setDisplayValue(value);
+      return;
+    }
+
     if (isInView && ref.current) {
       const numericValue = parseInt(value.replace(/[^0-9]/g, ''), 10) || 0;
       const suffix = value.replace(/[0-9]/g, '');
@@ -29,7 +35,7 @@ export function AnimatedCounter({ value, className }: AnimatedCounterProps) {
 
       return controls.stop;
     }
-  }, [isInView, value]);
+  }, [isInView, value, shouldReduceMotion]);
 
   return (
     <span ref={ref} className={cn('inline-block', className)}>

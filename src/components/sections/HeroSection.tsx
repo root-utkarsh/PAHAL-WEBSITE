@@ -1,8 +1,8 @@
 'use client';
 
-import { motion } from 'motion/react';
-import { Users, Calendar, Heart, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Users, Calendar, Heart, Clock, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 const STATS = [
@@ -10,6 +10,45 @@ const STATS = [
   { label: 'Events', value: '120+', icon: Calendar },
   { label: 'Lives Impacted', value: '10,000+', icon: Heart },
   { label: 'Years', value: '8+', icon: Clock },
+];
+
+type HeroSlide = {
+  src: string;
+  alt: string;
+  caption: string;
+};
+
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    src: '/images/hero/slide-1.jpg',
+    alt: 'PAHAL Community Outreach',
+    caption: 'Empowering young minds every Sunday',
+  },
+  {
+    src: '/images/hero/slide-2.jpg',
+    alt: 'PAHAL Education Drive',
+    caption: 'Learning beyond classrooms',
+  },
+  {
+    src: '/images/hero/slide-3.jpg',
+    alt: 'PAHAL Mega Drive',
+    caption: 'Together for a greener, healthier community',
+  },
+  {
+    src: '/images/hero/slide-4.jpg',
+    alt: 'PAHAL Volunteers in Action',
+    caption: 'Student-led compassion at Quantum University',
+  },
+  {
+    src: '/images/hero/slide-5.jpg',
+    alt: 'PAHAL Ankuran Fest',
+    caption: 'Celebrating smiles at Ankuran',
+  },
+  {
+    src: '/images/hero/slide-6.jpg',
+    alt: 'PAHAL Ek Nanha Kadam',
+    caption: 'Small steps, lasting impact',
+  },
 ];
 
 const containerVariants = {
@@ -32,8 +71,33 @@ const itemVariants = {
 };
 
 export function HeroSection() {
+  const shouldReduceMotion = useReducedMotion();
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [erroredSlides, setErroredSlides] = useState<Record<number, boolean>>({});
+
+  const nextSlide = useCallback(() => {
+    setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+  }, []);
+
+  const prevSlide = useCallback(() => {
+    setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  }, []);
+
+  useEffect(() => {
+    if (isPaused || shouldReduceMotion) return;
+    const timer = setInterval(nextSlide, 4500);
+    return () => clearInterval(timer);
+  }, [isPaused, shouldReduceMotion, nextSlide]);
+
+  const handleImageError = (index: number) => {
+    setErroredSlides((prev) => ({ ...prev, [index]: true }));
+  };
+
+  const activeSlide = HERO_SLIDES[currentSlide];
+
   return (
-    <section className="relative w-full pt-20 pb-12 overflow-hidden bg-background">
+    <section aria-labelledby="hero-heading" className="relative w-full pt-20 pb-12 overflow-hidden bg-background">
       <div className="container px-4 md:px-6 mx-auto">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-8 items-center min-h-[600px]">
           <motion.div
@@ -46,7 +110,7 @@ export function HeroSection() {
               <span className="inline-block font-semibold tracking-wider text-[#FF8DA1] uppercase text-sm">
                 PAHAL — Ek Nanha Kadam
               </span>
-              <h1 className="text-4xl md:text-6xl font-[family-name:var(--font-heading)] font-bold text-[#880E4F] leading-tight">
+              <h1 id="hero-heading" className="text-4xl md:text-6xl font-[family-name:var(--font-heading)] font-bold text-[#880E4F] leading-tight">
                 Empowering Communities, One Step at a Time
               </h1>
               <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-[family-name:var(--font-sans)]">
@@ -71,13 +135,100 @@ export function HeroSection() {
             transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
             className="flex items-center justify-center lg:justify-end"
           >
-            <div className="w-full max-w-md lg:max-w-none aspect-[4/5] min-h-[400px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-2xl relative overflow-hidden">
-              <img 
-                src="https://via.placeholder.com/600x800/FFF0F5/880E4F?text=Pahal+Hero" 
-                alt="Pahal NGO Community Impact" 
-                className="w-full h-full object-cover bg-gray-200" 
-              />
-              <div className="absolute inset-0 bg-black/10 mix-blend-overlay"></div>
+            <div
+              role="region"
+              aria-roledescription="carousel"
+              aria-label="PAHAL highlights slideshow"
+              onMouseEnter={() => setIsPaused(true)}
+              onMouseLeave={() => setIsPaused(false)}
+              onFocusCapture={() => setIsPaused(true)}
+              onBlurCapture={() => setIsPaused(false)}
+              className="group w-full max-w-md lg:max-w-none aspect-[4/5] min-h-[400px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gradient-to-br from-[#FFF0F5] via-[#FFD6E0] to-[#FF8DA1]/40 shadow-2xl relative overflow-hidden border border-[#FF8DA1]/30"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentSlide}
+                  initial={{ opacity: 0, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.6, ease: 'easeInOut' }}
+                  className="absolute inset-0 w-full h-full"
+                >
+                  {!erroredSlides[currentSlide] ? (
+                    <img
+                      src={activeSlide.src}
+                      alt={activeSlide.alt}
+                      onError={() => handleImageError(currentSlide)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#880E4F] via-[#a91560] to-[#FF8DA1] text-white">
+                      <div className="w-16 h-16 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center mb-4">
+                        <ImageIcon className="w-8 h-8 text-[#FFF0F5]" aria-hidden="true" />
+                      </div>
+                      <span className="text-xs uppercase tracking-widest text-[#FFF0F5]/80 font-semibold mb-2">
+                        Photo {currentSlide + 1} of {HERO_SLIDES.length}
+                      </span>
+                      <p className="text-2xl font-[family-name:var(--font-heading)] font-bold mb-2">
+                        {activeSlide.alt}
+                      </p>
+                      <p className="text-sm text-[#FFF0F5]/85 max-w-xs">
+                        {activeSlide.caption}
+                      </p>
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Subtle bottom gradient & caption */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#1a0510]/70 via-[#1a0510]/25 to-transparent" />
+              <div
+                aria-live={isPaused ? 'polite' : 'off'}
+                className="pointer-events-none absolute bottom-10 left-6 right-6 text-white z-10"
+              >
+                <p className="text-xs uppercase tracking-wider text-[#FF8DA1] font-semibold">
+                  PAHAL Moments • {currentSlide + 1}/{HERO_SLIDES.length}
+                </p>
+                <p className="text-sm md:text-base font-medium text-white/95 truncate">
+                  {activeSlide.caption}
+                </p>
+              </div>
+
+              {/* Prev / Next Controls */}
+              <button
+                type="button"
+                onClick={prevSlide}
+                aria-label="Previous photo"
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-white/80 hover:bg-white text-[#880E4F] shadow-md opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+              >
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={nextSlide}
+                aria-label="Next photo"
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-white/80 hover:bg-white text-[#880E4F] shadow-md opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+              >
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
+              </button>
+
+              {/* Slide Dots */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                {HERO_SLIDES.map((slide, idx) => (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    onClick={() => setCurrentSlide(idx)}
+                    aria-label={`Go to slide ${idx + 1}`}
+                    aria-current={idx === currentSlide ? 'true' : undefined}
+                    className={`h-2 rounded-full transition-all duration-300 ${
+                      idx === currentSlide
+                        ? 'w-6 bg-[#FF8DA1]'
+                        : 'w-2 bg-white/60 hover:bg-white'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           </motion.div>
         </div>
@@ -93,18 +244,18 @@ export function HeroSection() {
           <Card className="bg-white/70 backdrop-blur-md border-white/20 shadow-xl overflow-hidden rounded-2xl">
             <CardContent className="p-6 md:p-8">
               <div className="grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-4">
-                {STATS.map((stat, i) => (
+                {STATS.map((stat) => (
                   <motion.div
                     key={stat.label}
                     variants={itemVariants}
                     className="flex flex-col items-center justify-center space-y-2 text-center"
                   >
-                    <div className="p-3 rounded-full bg-[#FFF0F5] text-[#880E4F] mb-2">
+                    <div aria-hidden="true" className="p-3 rounded-full bg-[#FFF0F5] text-[#880E4F] mb-2">
                       <stat.icon className="w-6 h-6" />
                     </div>
-                    <h3 className="text-3xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)]">
+                    <p className="text-3xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)]">
                       {stat.value}
-                    </h3>
+                    </p>
                     <p className="text-sm font-medium text-muted-foreground font-[family-name:var(--font-sans)]">
                       {stat.label}
                     </p>

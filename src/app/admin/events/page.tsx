@@ -33,6 +33,7 @@ export default function EventsAdminPage() {
     description: '',
     event_date: '',
     is_featured: false,
+    accepting_volunteers: true,
     image_url: '',
   });
 
@@ -62,6 +63,7 @@ export default function EventsAdminPage() {
         description: event.description,
         event_date: event.event_date.split('T')[0],
         is_featured: event.is_featured,
+        accepting_volunteers: event.accepting_volunteers !== false,
         image_url: event.image_url || '',
       });
     } else {
@@ -72,6 +74,7 @@ export default function EventsAdminPage() {
         description: '',
         event_date: '',
         is_featured: false,
+        accepting_volunteers: true,
         image_url: '',
       });
     }
@@ -126,15 +129,16 @@ export default function EventsAdminPage() {
                   value={formData.category}
                   onValueChange={(val) => setFormData({ ...formData, category: val ?? '' })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="category">
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="sunday_visit">Sunday Visit</SelectItem>
-                    <SelectItem value="mega_drive">Mega Drive</SelectItem>
+                    <SelectItem value="mega_drive">Mega Event / Drive</SelectItem>
+                    <SelectItem value="blood_donation">Blood Donation</SelectItem>
+                    <SelectItem value="awareness_event">Awareness Session</SelectItem>
                     <SelectItem value="ankuran">Ankuran</SelectItem>
                     <SelectItem value="guest_lecture">Guest Lecture</SelectItem>
-                    <SelectItem value="awareness_event">Awareness Event</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -174,7 +178,19 @@ export default function EventsAdminPage() {
                   onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
                   className="w-4 h-4 rounded border-gray-300 text-[#880E4F] focus:ring-[#FF8DA1]"
                 />
-                <Label htmlFor="featured">Featured Event</Label>
+                <Label htmlFor="featured" className="cursor-pointer">Featured Event</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="accepting_volunteers"
+                  checked={formData.accepting_volunteers}
+                  onChange={(e) => setFormData({ ...formData, accepting_volunteers: e.target.checked })}
+                  className="w-4 h-4 rounded border-gray-300 text-[#880E4F] focus:ring-[#FF8DA1]"
+                />
+                <Label htmlFor="accepting_volunteers" className="cursor-pointer">
+                  Open for Event Volunteer Sign-ups (starts public form)
+                </Label>
               </div>
               <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
@@ -198,17 +214,18 @@ export default function EventsAdminPage() {
                 <th className="px-6 py-4">Category</th>
                 <th className="px-6 py-4">Date</th>
                 <th className="px-6 py-4">Featured</th>
+                <th className="px-6 py-4">Volunteers</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">Loading events...</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">Loading events...</td>
                 </tr>
               ) : events.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No events found.</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No events found.</td>
                 </tr>
               ) : (
                 events.map((event) => (
@@ -227,11 +244,18 @@ export default function EventsAdminPage() {
                         <span className="text-gray-400">-</span>
                       )}
                     </td>
+                    <td className="px-6 py-4">
+                      {event.accepting_volunteers !== false ? (
+                        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Open</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-gray-400">Closed</Badge>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-right space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenDialog(event)}>
+                      <Button variant="outline" size="sm" aria-label={`Edit ${event.title}`} onClick={() => handleOpenDialog(event)}>
                         Edit
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(event.id)}>
+                      <Button variant="destructive" size="sm" aria-label={`Delete ${event.title}`} onClick={() => handleDelete(event.id)}>
                         Delete
                       </Button>
                     </td>

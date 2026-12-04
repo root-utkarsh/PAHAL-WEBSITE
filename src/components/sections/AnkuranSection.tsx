@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { cn } from '@/lib/utils'
 
 const TYPEWRITER_ITEMS = [
@@ -16,7 +16,8 @@ const TYPEWRITER_ITEMS = [
   { text: 'ANKURAN',  fontClass: 'font-[family-name:var(--font-oswald)] uppercase tracking-[0.15em]' },
 ];
 
-export function AnkuranSection() {
+export function AnkuranSection({ isPage = false }: { isPage?: boolean }) {
+  const shouldReduceMotion = useReducedMotion();
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -32,6 +33,8 @@ export function AnkuranSection() {
   });
 
   useEffect(() => {
+    if (shouldReduceMotion) return;
+
     let timeout: NodeJS.Timeout;
     const currentItem = TYPEWRITER_ITEMS[typewriterState.itemIndex];
     const fullText = currentItem.text;
@@ -39,7 +42,7 @@ export function AnkuranSection() {
     if (typewriterState.isPaused) {
       timeout = setTimeout(() => {
         setTypewriterState(prev => ({ ...prev, isPaused: false, isDeleting: true }));
-      }, 1250); // halved from 2500ms
+      }, 1250);
     } else if (typewriterState.isDeleting) {
       if (typewriterState.text === '') {
         setTypewriterState(prev => ({
@@ -50,7 +53,7 @@ export function AnkuranSection() {
       } else {
         timeout = setTimeout(() => {
           setTypewriterState(prev => ({ ...prev, text: fullText.substring(0, prev.text.length - 1) }));
-        }, 30); // faster deletion (was 50)
+        }, 30);
       }
     } else {
       if (typewriterState.text === fullText) {
@@ -58,12 +61,12 @@ export function AnkuranSection() {
       } else {
         timeout = setTimeout(() => {
           setTypewriterState(prev => ({ ...prev, text: fullText.substring(0, prev.text.length + 1) }));
-        }, 80); // faster typing (was 150)
+        }, 80);
       }
     }
 
     return () => clearTimeout(timeout);
-  }, [typewriterState]);
+  }, [typewriterState, shouldReduceMotion]);
 
   useEffect(() => {
     const targetDate = new Date('2027-03-15T00:00:00')
@@ -88,8 +91,11 @@ export function AnkuranSection() {
     return () => clearInterval(interval)
   }, [])
 
+  const displayTitle = shouldReduceMotion ? 'ANKURAN' : (typewriterState.text || '\u00A0');
+  const HeadingTag = isPage ? 'h1' : 'h2';
+
   return (
-    <section className="w-full py-24 md:py-32 cinematic-dark overflow-hidden flex flex-col items-center justify-center relative">
+    <section aria-labelledby="ankuran-heading" className="w-full py-24 md:py-32 cinematic-dark overflow-hidden flex flex-col items-center justify-center relative">
       <div className="w-full px-4 md:px-8 md:max-w-2xl lg:max-w-4xl mx-auto relative z-10 flex flex-col items-center text-center">
         <motion.div
           initial={{ opacity: 0, y: 50 }}
@@ -101,13 +107,21 @@ export function AnkuranSection() {
           {/* Typewriter Text on Top */}
           <div className="flex flex-col items-center justify-center w-full">
             <div className="min-h-[120px] md:min-h-[160px] lg:min-h-[200px] flex items-center justify-center w-full mb-4">
-              <h2 className={cn(
-                "text-5xl sm:text-6xl md:text-8xl lg:text-[10rem] font-extrabold text-[#FFF0F5] tracking-tight text-center mx-auto transition-all duration-300 flex items-center justify-center whitespace-nowrap",
-                TYPEWRITER_ITEMS[typewriterState.itemIndex].fontClass
-              )}>
-                <span>{typewriterState.text || '\u00A0'}</span>
-                <span className="inline-block shrink-0 w-3 md:w-4 lg:w-5 h-[0.85em] bg-yellow-400 animate-pulse ml-4 md:ml-6 lg:ml-8"></span>
-              </h2>
+              <HeadingTag
+                id="ankuran-heading"
+                className={cn(
+                  "text-5xl sm:text-6xl md:text-8xl lg:text-[10rem] font-extrabold text-[#FFF0F5] tracking-tight text-center mx-auto transition-all duration-300 flex items-center justify-center whitespace-nowrap",
+                  shouldReduceMotion ? TYPEWRITER_ITEMS[0].fontClass : TYPEWRITER_ITEMS[typewriterState.itemIndex].fontClass
+                )}
+              >
+                <span className="sr-only">ANKURAN</span>
+                <span aria-hidden="true" className="flex items-center justify-center">
+                  <span>{displayTitle}</span>
+                  {!shouldReduceMotion && (
+                    <span className="inline-block shrink-0 w-3 md:w-4 lg:w-5 h-[0.85em] bg-yellow-400 animate-pulse ml-4 md:ml-6 lg:ml-8" />
+                  )}
+                </span>
+              </HeadingTag>
             </div>
             <p className="text-xl md:text-3xl text-[#FF8DA1] font-light tracking-wide mt-0">
               The Annual Social Responsibility Festival
@@ -117,10 +131,12 @@ export function AnkuranSection() {
           {/* Horizontal Video Reel */}
           <div className="relative w-full max-w-4xl lg:max-w-5xl mx-auto aspect-video rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/10">
             <video 
-              autoPlay 
+              autoPlay={!shouldReduceMotion}
               loop 
               muted 
               playsInline 
+              controls={Boolean(shouldReduceMotion)}
+              aria-label="Ankuran festival highlight reel"
               className="absolute inset-0 w-full h-full object-cover"
               src="https://res.cloudinary.com/qlikxol5/video/upload/f_auto,q_auto/v1790718367/websitevideo.mp4" 
             />
@@ -128,6 +144,8 @@ export function AnkuranSection() {
         </motion.div>
 
         <motion.div 
+          role="group"
+          aria-label="Countdown to Ankuran 2027"
           className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-24 w-full max-w-4xl"
           initial="hidden"
           whileInView="visible"
@@ -166,24 +184,28 @@ export function AnkuranSection() {
           ))}
         </motion.div>
 
-        <div className="w-full max-w-5xl overflow-hidden mt-8 marquee-container">
+        <div role="region" aria-label="Festival sponsors" className="w-full max-w-5xl overflow-hidden mt-8 marquee-container">
           <div className="marquee-track flex items-center">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div 
-                key={i} 
-                className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
-              >
-                Sponsor {i}
-              </div>
-            ))}
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div 
-                key={`clone-${i}`} 
-                className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
-              >
-                Sponsor {i}
-              </div>
-            ))}
+            <ul className="flex items-center list-none p-0 m-0">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <li 
+                  key={i} 
+                  className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
+                >
+                  Sponsor {i}
+                </li>
+              ))}
+            </ul>
+            <div aria-hidden="true" className="flex items-center">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <div 
+                  key={`clone-${i}`} 
+                  className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
+                >
+                  Sponsor {i}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

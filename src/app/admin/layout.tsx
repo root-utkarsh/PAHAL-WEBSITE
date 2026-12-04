@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Calendar, Users, Award, MessageSquare, Settings, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Calendar, Users, Award, MessageSquare, Settings, LogOut, Menu, X, HeartHandshake } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 const navItems = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Events', href: '/admin/events', icon: Calendar },
+  { name: 'Causes', href: '/admin/causes', icon: HeartHandshake },
   { name: 'Team', href: '/admin/team', icon: Users },
   { name: 'Achievements', href: '/admin/achievements', icon: Award },
   { name: 'Submissions', href: '/admin/submissions', icon: MessageSquare },
@@ -31,15 +32,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="min-h-screen bg-[#FFF0F5] flex flex-col md:flex-row">
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between bg-[#880E4F] text-white p-4">
-        <h1 className="font-heading text-xl font-bold">PAHAL Admin</h1>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="text-white">
-          {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
+      <header className="md:hidden flex items-center justify-between bg-[#880E4F] text-white p-4">
+        <span className="font-heading text-xl font-bold">PAHAL Admin</span>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="text-white p-1"
+          aria-label={sidebarOpen ? 'Close admin menu' : 'Open admin menu'}
+          aria-expanded={sidebarOpen}
+          aria-controls="admin-sidebar"
+        >
+          {sidebarOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
         </button>
-      </div>
+      </header>
 
       {/* Sidebar */}
-      <div
+      <aside
+        id="admin-sidebar"
+        aria-label="Admin sidebar"
         className={cn(
           'fixed inset-y-0 left-0 z-50 w-64 bg-[#880E4F] text-white transform transition-transform duration-200 ease-in-out md:relative md:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -50,7 +60,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <h1 className="font-heading text-2xl font-bold">PAHAL Admin</h1>
           </div>
           
-          <nav className="flex-1 px-4 py-4 space-y-2">
+          <nav aria-label="Admin navigation" className="flex-1 px-4 py-4 space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -59,6 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <Link
                   key={item.name}
                   href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setSidebarOpen(false)}
                   className={cn(
                     'flex items-center space-x-3 px-4 py-3 rounded-xl transition-colors',
@@ -67,7 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       : 'hover:bg-white/10 hover:text-white text-white/80'
                   )}
                 >
-                  <Icon size={20} />
+                  <Icon size={20} aria-hidden="true" />
                   <span>{item.name}</span>
                 </Link>
               );
@@ -80,16 +91,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               variant="ghost" 
               className="w-full flex items-center justify-start space-x-3 px-4 py-3 text-white/80 hover:text-white hover:bg-white/10 rounded-xl"
             >
-              <LogOut size={20} />
+              <LogOut size={20} aria-hidden="true" />
               <span>Logout</span>
             </Button>
           </div>
         </div>
-      </div>
+      </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
-        <main className="flex-1 overflow-y-auto p-4 md:p-8">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8">
           {children}
         </main>
       </div>
@@ -97,6 +108,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div 
+          aria-hidden="true"
           className="fixed inset-0 bg-black/50 z-40 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />

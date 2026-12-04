@@ -14,6 +14,7 @@ import {
   Oswald,
 } from "next/font/google";
 import "./globals.css";
+import { MotionProvider } from "@/components/shared/MotionProvider";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -137,7 +138,15 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={fontVars}>
-      <body>{children}</body>
+      <body>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#880E4F] focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <MotionProvider>{children}</MotionProvider>
+      </body>
     </html>
   );
 }

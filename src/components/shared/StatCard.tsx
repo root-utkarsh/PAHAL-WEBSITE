@@ -29,7 +29,7 @@ export function StatCard({ value, label, iconName, className }: StatCardProps) {
         className
       )}
     >
-      <div className="p-4 rounded-full bg-[#FFF0F5] text-[#880E4F]">
+      <div aria-hidden="true" className="p-4 rounded-full bg-[#FFF0F5] text-[#880E4F]">
         <Icon className="w-8 h-8" />
       </div>
       <div className="space-y-1">

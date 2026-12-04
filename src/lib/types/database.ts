@@ -1,11 +1,12 @@
 export type Event = {
   id: string;
   title: string;
-  category: "sunday_visit" | "mega_drive" | "ankuran" | "guest_lecture" | "awareness_event";
+  category: "sunday_visit" | "mega_drive" | "blood_donation" | "ankuran" | "guest_lecture" | "awareness_event";
   description: string | null;
   event_date: string;
   image_url: string | null;
   is_featured: boolean;
+  accepting_volunteers?: boolean;
   created_at: string;
 };
 
@@ -32,10 +33,46 @@ export type Achievement = {
 
 export type Submission = {
   id: string;
-  type: "volunteer" | "review" | "resource";
+  submission_type: "volunteer" | "review" | "resource" | "cause_pledge";
+  name: string;
+  email: string | null;
+  qid?: string | null;
+  course_or_qid?: string | null;
+  phone: string | null;
+  department: string | null;
+  rating: number | null;
+  resource_type: string | null;
+  cause_id?: string | null;
+  cause_title?: string | null;
+  pledge_quantity?: number | null;
+  message_content: string | null;
+  message: string | null;
+  status: "pending" | "reviewed" | "approved";
+  created_at: string;
+  // legacy column kept for backwards compat
+  type?: string;
+};
+
+export type Cause = {
+  id: string;
+  title: string;
+  description: string | null;
+  unit_label: string;
+  target_count: number;
+  pledged_count: number;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+};
+
+export type EventVolunteer = {
+  id: string;
   name: string;
   email: string;
+  qid?: string | null;
   phone: string | null;
+  event_name: string;
+  event_id?: string | null;
   message: string | null;
   status: "pending" | "reviewed" | "approved";
   created_at: string;
@@ -66,6 +103,14 @@ export type Database = {
         };
         Update: Partial<Omit<Event, "id">>;
       };
+      causes: {
+        Row: Cause;
+        Insert: Omit<Cause, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<Omit<Cause, "id">>;
+      };
       team_members: {
         Row: TeamMember;
         Insert: Omit<TeamMember, "id" | "created_at"> & {
@@ -90,6 +135,15 @@ export type Database = {
           status?: string;
         };
         Update: Partial<Omit<Submission, "id">>;
+      };
+      event_volunteers: {
+        Row: EventVolunteer;
+        Insert: Omit<EventVolunteer, "id" | "created_at" | "status"> & {
+          id?: string;
+          created_at?: string;
+          status?: string;
+        };
+        Update: Partial<Omit<EventVolunteer, "id">>;
       };
       site_config: {
         Row: SiteConfig;

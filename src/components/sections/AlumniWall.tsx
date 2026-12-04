@@ -11,10 +11,10 @@ export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
   if (!alumni || alumni.length === 0) return null;
 
   return (
-    <section className="py-16 px-4 md:px-8 bg-white">
+    <section aria-labelledby="alumni-heading" className="py-16 px-4 md:px-8 bg-white">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-10">
-          <h2 className="text-3xl md:text-5xl font-[family-name:var(--font-heading)] text-primary mb-4">
+          <h2 id="alumni-heading" className="text-3xl md:text-5xl font-[family-name:var(--font-heading)] text-primary mb-4">
             Alumni Legacy
           </h2>
           <p className="text-muted-foreground text-lg">
@@ -24,7 +24,7 @@ export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {alumni.map((alum, i) => (
-            <motion.div
+            <motion.article
               key={alum.id}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -35,9 +35,9 @@ export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
                 <CardContent className="p-6 flex items-center gap-6">
                   <div className="w-16 h-16 rounded-full bg-stone-200/50 flex items-center justify-center text-stone-500 overflow-hidden">
                     {alum.image_url ? (
-                      <img src={alum.image_url} alt={alum.name} className="w-full h-full object-cover" />
+                      <img src={alum.image_url} alt={`${alum.name}, ${alum.role}`} className="w-full h-full object-cover" />
                     ) : (
-                      <GraduationCap className="w-8 h-8" />
+                      <GraduationCap className="w-8 h-8" aria-hidden="true" />
                     )}
                   </div>
                   <div className="flex-1">
@@ -57,7 +57,7 @@ export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
+            </motion.article>
           ))}
         </div>
       </div>

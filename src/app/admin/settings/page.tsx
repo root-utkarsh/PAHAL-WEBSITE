@@ -130,7 +130,7 @@ export default function SettingsAdminPage() {
           </div>
 
           <div className="pt-6 flex items-center justify-between border-t border-gray-100">
-            <div className="text-sm font-medium">
+            <div role="status" aria-live="polite" className="text-sm font-medium">
               {message && (
                 <span className={message.includes('Error') ? 'text-red-500' : 'text-green-600'}>
                   {message}

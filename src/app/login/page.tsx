@@ -52,7 +52,7 @@ export default function LoginPage() {
         <Card className="w-full bg-white border-none shadow-lg rounded-tl-[60px] rounded-br-[60px] rounded-tr-2xl rounded-bl-2xl overflow-hidden">
           <CardHeader className="text-center pb-6 pt-10">
             <CardTitle className="font-[family-name:var(--font-heading)] text-4xl text-primary font-bold mb-2">
-              PAHAL
+              <h1>PAHAL</h1>
             </CardTitle>
             <CardDescription className="text-muted-foreground text-lg">
               Admin Dashboard
@@ -65,10 +65,11 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@pahal.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
+                  aria-invalid={Boolean(errorMsg) || undefined}
+                  aria-describedby={errorMsg ? 'login-error' : undefined}
                   className="focus-visible:ring-primary/50 border-stone-200 input-glow"
                 />
               </div>
@@ -78,16 +79,17 @@ export default function LoginPage() {
                 <Input
                   id="password"
                   type="password"
-                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  aria-invalid={Boolean(errorMsg) || undefined}
+                  aria-describedby={errorMsg ? 'login-error' : undefined}
                   className="focus-visible:ring-primary/50 border-stone-200 input-glow"
                 />
               </div>
 
               {errorMsg && (
-                <div className="text-red-500 text-sm font-medium text-center">
+                <div id="login-error" role="alert" aria-live="polite" className="text-red-500 text-sm font-medium text-center">
                   {errorMsg}
                 </div>
               )}
@@ -99,7 +101,7 @@ export default function LoginPage() {
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     Signing in...
                   </>
                 ) : (

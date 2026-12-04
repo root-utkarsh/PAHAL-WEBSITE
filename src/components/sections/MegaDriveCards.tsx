@@ -1,30 +1,50 @@
 'use client';
 
+import Link from 'next/link';
 import { motion } from 'motion/react';
 import { Calendar } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Event } from '@/lib/types/database';
 
-export function MegaDriveCards({ events }: { events: Event[] }) {
-  if (!events || events.length === 0) return null;
+interface MegaDriveCardsProps {
+  events: Event[];
+  title?: string;
+  subtitle?: string;
+  headingId?: string;
+  emptyMessage?: string;
+  className?: string;
+}
+
+export function MegaDriveCards({
+  events,
+  title = 'Mega Events',
+  subtitle = 'Large-scale initiatives that create lasting impact across our community.',
+  headingId = 'mega-drives-heading',
+  emptyMessage,
+  className = 'bg-[#FFF0F5]',
+}: MegaDriveCardsProps) {
+  if ((!events || events.length === 0) && !emptyMessage) return null;
 
   return (
-    <section className="w-full py-16 md:py-24 bg-[#FFF0F5]">
-      <div className="w-full px-4 md:px-8 md:max-w-2xl lg:max-w-4xl mx-auto">
-        <div className="flex flex-col items-center text-center space-y-4 mb-16">
-          <h2 className="text-3xl md:text-5xl font-bold font-[family-name:var(--font-heading)] text-[#880E4F]">
-            Mega Drives
+    <section aria-labelledby={headingId} className={`w-full py-12 md:py-16 rounded-3xl ${className}`}>
+      <div className="w-full px-4 md:px-8 mx-auto">
+        <div className="flex flex-col items-center text-center space-y-4 mb-12">
+          <h2 id={headingId} className="text-3xl md:text-4xl font-bold font-[family-name:var(--font-heading)] text-[#880E4F]">
+            {title}
           </h2>
           <p className="text-[#880E4F]/80 md:text-lg max-w-[600px] font-[family-name:var(--font-sans)]">
-            Large-scale initiatives that create lasting impact across our community.
+            {subtitle}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 w-full">
-          {events.map((drive) => {
-            return (
+        {!events || events.length === 0 ? (
+          <div className="bg-white rounded-2xl p-8 text-center border border-[#FF8DA1]/30 max-w-xl mx-auto">
+            <p className="text-[#880E4F]/70 font-[family-name:var(--font-sans)]">{emptyMessage}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+            {events.map((drive) => (
               <motion.div
                 key={drive.id}
                 whileHover={{ scale: 1.02 }}
@@ -32,59 +52,58 @@ export function MegaDriveCards({ events }: { events: Event[] }) {
                 className="w-full h-full"
               >
                 <Card className="overflow-hidden border-none shadow-lg hover:shadow-2xl transition-shadow duration-300 rounded-[2rem] bg-white h-full flex flex-col">
-                  <div className="flex flex-col h-full">
-                    {/* Image Area placeholder */}
+                  <article className="flex flex-col h-full">
                     <div className="w-full p-4 md:p-6 pb-0">
-                      <div className="w-full h-48 md:h-56 lg:h-64 rounded-tl-[40px] rounded-br-[40px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-inner relative overflow-hidden flex items-center justify-center">
+                      <div className="w-full h-48 md:h-56 rounded-tl-[40px] rounded-br-[40px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-inner relative overflow-hidden flex items-center justify-center">
                         {drive.image_url ? (
-                          <img src={drive.image_url} alt={drive.title} className="w-full h-full object-cover" />
+                          <img src={drive.image_url} alt={`${drive.title} community drive`} className="w-full h-full object-cover" />
                         ) : (
-                          <img 
+                          <img
                             src={`https://via.placeholder.com/800x600/FFF0F5/880E4F?text=${encodeURIComponent(drive.title)}`}
-                            alt={drive.title}
+                            alt={`${drive.title} community drive`}
                             className="w-full h-full object-cover bg-gray-200"
                           />
                         )}
-                        <div className="absolute inset-0 bg-black/5 mix-blend-overlay"></div>
+                        <div aria-hidden="true" className="absolute inset-0 bg-black/5 mix-blend-overlay"></div>
                       </div>
                     </div>
 
-                    {/* Content Area */}
                     <div className="w-full p-6 md:p-8 flex flex-col flex-grow justify-between space-y-6">
                       <div className="space-y-4">
-                        <div className="flex items-center gap-2">
-                          <Badge className="bg-[#FF8DA1] hover:bg-[#FF8DA1]/80 text-white border-none">
-                            {drive.category}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge className="bg-[#FF8DA1] hover:bg-[#FF8DA1]/80 text-white border-none capitalize">
+                            {drive.category.replace(/_/g, ' ')}
                           </Badge>
                           <span className="flex items-center text-sm text-muted-foreground font-[family-name:var(--font-sans)]">
-                            <Calendar className="w-4 h-4 mr-1" />
-                            {drive.event_date}
+                            <Calendar className="w-4 h-4 mr-1" aria-hidden="true" />
+                            <time dateTime={drive.event_date}>{drive.event_date}</time>
                           </span>
                         </div>
-                        <h3 className="text-2xl md:text-3xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)] leading-tight">
+                        <h3 className="text-2xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)] leading-tight">
                           {drive.title}
                         </h3>
-                        <p className="text-muted-foreground text-base leading-relaxed font-[family-name:var(--font-sans)]">
+                        <p className="text-muted-foreground text-base leading-relaxed font-[family-name:var(--font-sans)] line-clamp-3">
                           {drive.description}
                         </p>
                       </div>
-                      
+
                       <div className="pt-2">
-                        <motion.button
-                          whileHover={{ x: 5 }}
-                          className="text-[#880E4F] font-semibold flex items-center gap-2 group hover:text-[#FF8DA1] transition-colors"
+                        <Link
+                          href={`/events/${drive.id}`}
+                          aria-label={`Read full story about ${drive.title}`}
+                          className="text-[#880E4F] font-semibold inline-flex items-center gap-2 group hover:text-[#FF8DA1] transition-colors"
                         >
                           Read Full Story
-                          <span className="transition-transform group-hover:translate-x-1">→</span>
-                        </motion.button>
+                          <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
+                        </Link>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 </Card>
               </motion.div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

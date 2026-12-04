@@ -11,7 +11,7 @@
 CREATE TABLE IF NOT EXISTS events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('sunday_visit', 'mega_drive', 'ankuran', 'guest_lecture', 'awareness_event')),
+  category TEXT NOT NULL CHECK (category IN ('sunday_visit', 'mega_drive', 'blood_donation', 'ankuran', 'guest_lecture', 'awareness_event')),
   description TEXT,
   event_date DATE NOT NULL,
   image_url TEXT,
@@ -191,8 +191,8 @@ CREATE POLICY "Admins can delete media"
 INSERT INTO site_config (key, value) VALUES
   ('ankuran_date', '"2027-03-15T10:00:00+05:30"'),
   ('social_links', '{
-    "instagram": "https://instagram.com/pahal_qu",
-    "linkedin": "https://linkedin.com/company/pahal-qu",
+    "instagram": "https://www.instagram.com/pahaleknanhakadam/",
+    "linkedin": "https://www.linkedin.com/in/pahaleknanhakadam",
     "twitter": "https://twitter.com/pahal_qu",
     "youtube": "https://youtube.com/@pahal_qu"
   }'),
