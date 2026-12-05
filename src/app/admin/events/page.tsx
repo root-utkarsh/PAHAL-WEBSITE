@@ -34,6 +34,8 @@ export default function EventsAdminPage() {
     event_date: '',
     is_featured: false,
     accepting_volunteers: true,
+    is_registration_open: true,
+    max_capacity: '',
     image_url: '',
   });
 
@@ -41,7 +43,7 @@ export default function EventsAdminPage() {
 
   const fetchEvents = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('events')
       .select('*')
       .order('event_date', { ascending: false });
@@ -64,6 +66,8 @@ export default function EventsAdminPage() {
         event_date: event.event_date.split('T')[0],
         is_featured: event.is_featured,
         accepting_volunteers: event.accepting_volunteers !== false,
+        is_registration_open: event.is_registration_open !== false,
+        max_capacity: event.max_capacity ? String(event.max_capacity) : '',
         image_url: event.image_url || '',
       });
     } else {
@@ -75,6 +79,8 @@ export default function EventsAdminPage() {
         event_date: '',
         is_featured: false,
         accepting_volunteers: true,
+        is_registration_open: true,
+        max_capacity: '',
         image_url: '',
       });
     }
@@ -83,10 +89,21 @@ export default function EventsAdminPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      title: formData.title,
+      category: formData.category,
+      description: formData.description,
+      event_date: formData.event_date,
+      is_featured: formData.is_featured,
+      accepting_volunteers: formData.accepting_volunteers,
+      is_registration_open: formData.is_registration_open,
+      max_capacity: formData.max_capacity.trim() ? Number(formData.max_capacity) : null,
+      image_url: formData.image_url,
+    };
     if (editingId) {
-      await supabase.from('events').update(formData).eq('id', editingId);
+      await supabase.from('events').update(payload).eq('id', editingId);
     } else {
-      await supabase.from('events').insert([formData]);
+      await supabase.from('events').insert([payload]);
     }
     setIsDialogOpen(false);
     fetchEvents();
@@ -191,6 +208,29 @@ export default function EventsAdminPage() {
                 <Label htmlFor="accepting_volunteers" className="cursor-pointer">
                   Open for Event Volunteer Sign-ups (starts public form)
                 </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="is_registration_open"
+                  checked={formData.is_registration_open}
+                  onChange={(e) => setFormData({ ...formData, is_registration_open: e.target.checked })}
+                  className="w-4 h-4 rounded border-gray-300 text-[#880E4F] focus:ring-[#FF8DA1]"
+                />
+                <Label htmlFor="is_registration_open" className="cursor-pointer">
+                  Open for Student Portal Registrations
+                </Label>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="max_capacity">Max Capacity (leave blank for unlimited)</Label>
+                <Input
+                  id="max_capacity"
+                  type="number"
+                  min={1}
+                  placeholder="Unlimited"
+                  value={formData.max_capacity}
+                  onChange={(e) => setFormData({ ...formData, max_capacity: e.target.value })}
+                />
               </div>
               <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>

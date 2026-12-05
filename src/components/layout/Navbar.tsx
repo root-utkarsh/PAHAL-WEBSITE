@@ -89,6 +89,13 @@ export function Navbar() {
             );
           })}
           <Link
+            href="/dashboard"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="text-sm font-medium text-[#880E4F] hover:text-[#FF8DA1] transition-colors"
+          >
+            Student Portal
+          </Link>
+          <Link
             href="/#action-center"
             onClick={(e) => handleLinkClick(e, '/#action-center')}
             className="px-5 py-2 rounded-full bg-[#880E4F] text-white text-sm font-medium hover:bg-[#880E4F]/90 transition-colors"
@@ -131,6 +138,13 @@ export function Navbar() {
                   {link.name}
                 </Link>
               ))}
+              <Link
+                href="/dashboard"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="text-2xl font-heading font-semibold text-[#880E4F]"
+              >
+                Student Portal
+              </Link>
               <Link
                 href="/#action-center"
                 onClick={(e) => handleLinkClick(e, '/#action-center')}

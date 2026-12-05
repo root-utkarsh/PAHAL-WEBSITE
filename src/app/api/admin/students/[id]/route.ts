@@ -1,0 +1,105 @@
+import { NextResponse } from "next/server";
+import { getAdminContext } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  isValidBatchRange,
+  isValidPhone,
+  isValidQid,
+  normalizePhone,
+  normalizeQid,
+} from "@/lib/academic";
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const adminCtx = await getAdminContext();
+  if (!adminCtx) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const body = await request.json();
+
+  const fullName =
+    body.full_name !== undefined ? String(body.full_name ?? "").trim() || null : undefined;
+  const qidRaw =
+    body.qid !== undefined ? String(body.qid ?? "").trim() : undefined;
+  const qid = qidRaw !== undefined ? (qidRaw ? normalizeQid(qidRaw) : null) : undefined;
+  const course =
+    body.course !== undefined ? String(body.course ?? "").trim() || null : undefined;
+  const batchRaw =
+    body.batch !== undefined ? String(body.batch ?? "").trim() : undefined;
+  const batch = batchRaw !== undefined ? (batchRaw || null) : undefined;
+  const section =
+    body.section !== undefined ? String(body.section ?? "").trim() || null : undefined;
+  const phoneRaw =
+    body.phone_number !== undefined ? String(body.phone_number ?? "").trim() : undefined;
+  const phoneNumber =
+    phoneRaw !== undefined ? (phoneRaw ? normalizePhone(phoneRaw) : null) : undefined;
+  const wing =
+    body.wing !== undefined ? String(body.wing ?? "").trim() || "General" : undefined;
+  const role = body.role !== undefined ? String(body.role).trim() : undefined;
+
+  if (qid && !isValidQid(qid)) {
+    return NextResponse.json(
+      { error: "QID must be 6 to 12 numeric digits." },
+      { status: 400 }
+    );
+  }
+  if (phoneNumber && !isValidPhone(phoneNumber)) {
+    return NextResponse.json(
+      { error: "Phone number must be 10 digits." },
+      { status: 400 }
+    );
+  }
+  if (batch && !isValidBatchRange(batch)) {
+    return NextResponse.json(
+      { error: "Batch must be a valid YYYY-YYYY range." },
+      { status: 400 }
+    );
+  }
+  if (role && !["student", "core_team", "admin"].includes(role)) {
+    return NextResponse.json({ error: "Invalid role." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  if (qid) {
+    const { data: qidOwner } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("qid", qid)
+      .neq("id", id)
+      .maybeSingle();
+
+    if (qidOwner) {
+      return NextResponse.json(
+        { error: "Another student already uses that QID." },
+        { status: 409 }
+      );
+    }
+  }
+
+  const updates: Record<string, string | null> = {};
+  if (fullName !== undefined) updates.full_name = fullName;
+  if (qid !== undefined) updates.qid = qid;
+  if (course !== undefined) updates.course = course;
+  if (batch !== undefined) updates.batch = batch;
+  if (section !== undefined) updates.section = section;
+  if (phoneNumber !== undefined) updates.phone_number = phoneNumber;
+  if (wing !== undefined) updates.wing = wing;
+  if (role !== undefined) updates.role = role;
+
+  const { data, error } = await admin
+    .from("profiles")
+    .update(updates)
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ student: data });
+}
