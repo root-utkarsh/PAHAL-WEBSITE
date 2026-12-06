@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Award,
   Calendar,
   CheckCircle2,
   Download,
@@ -16,6 +17,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { AdminCertificatesPanel } from "@/components/admin/AdminCertificatesPanel";
 import {
   calculateAcademicYearLabel,
   STUDENT_COURSES,
@@ -117,6 +119,9 @@ export function AdminStudentsClient({
   const [analytics, setAnalytics] = useState<AdminAnalytics>(initialAnalytics);
   const [activeTab, setActiveTab] = useState("events");
   const [eventsSubTab, setEventsSubTab] = useState<"upcoming" | "past">("upcoming");
+  const [certEventId, setCertEventId] = useState(
+    initialAnalytics.events_summary[0]?.id ?? ""
+  );
 
   // Event controls + roster modal state
   const [capacityDrafts, setCapacityDrafts] = useState<Record<string, string>>({});
@@ -587,6 +592,9 @@ export function AdminStudentsClient({
           <TabsTrigger value="directory" className="px-4 py-2">
             Student Directory
           </TabsTrigger>
+          <TabsTrigger value="certificates" className="px-4 py-2">
+            Certificates &amp; Bulk Attendance
+          </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: EVENTS & ROSTERS */}
@@ -715,14 +723,29 @@ export function AdminStudentsClient({
                           </Button>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => openRosterModal(ev)}
-                            className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white"
-                          >
-                            View Roster
-                          </Button>
+                          <div className="inline-flex gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setCertEventId(ev.id);
+                                setActiveTab("certificates");
+                              }}
+                              className="border-[#FF8DA1]/50 text-[#880E4F]"
+                            >
+                              <Award className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                              Certificates
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => openRosterModal(ev)}
+                              className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white"
+                            >
+                              View Roster
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -1142,6 +1165,15 @@ export function AdminStudentsClient({
               </div>
             )}
           </div>
+        </TabsContent>
+
+        {/* TAB 4: CERTIFICATES & BULK ATTENDANCE */}
+        <TabsContent value="certificates">
+          <AdminCertificatesPanel
+            events={analytics.events_summary}
+            selectedEventId={certEventId}
+            onSelectEventId={setCertEventId}
+          />
         </TabsContent>
       </Tabs>
 

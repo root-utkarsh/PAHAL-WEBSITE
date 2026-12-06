@@ -8,6 +8,8 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   Edit3,
   IdCard,
   Loader2,
@@ -82,6 +84,18 @@ export function StudentDashboardClient({
   const [visits, setVisits] = useState<SundayVisit[]>(initialVisits);
   const [certificates] =
     useState<StudentRegistrationWithEvent[]>(initialCertificates);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const handleCopyVerifyLink = async (code: string) => {
+    const url = `${window.location.origin}/verify/${encodeURIComponent(code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+  };
 
   // Profile edit state (ONLY phone_number, section, wing)
   const [isEditingCard, setIsEditingCard] = useState(false);
@@ -1075,24 +1089,83 @@ export function StudentDashboardClient({
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {certificates.map((cert) => (
-                      <div
-                        key={cert.id}
-                        className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#FFF0F5]/60 border border-[#FF8DA1]/30"
-                      >
-                        <div>
-                          <p className="font-semibold text-[#880E4F]">
-                            {cert.events?.title || "PAHAL Event"}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Event Date: {cert.events?.event_date}
-                          </p>
+                    {certificates.map((cert) => {
+                      const code = cert.certificate_code || "";
+                      const isRevoked = cert.cert_status === "revoked";
+                      const issueDate =
+                        cert.cert_snapshot?.issue_date ||
+                        (cert.issued_at ? cert.issued_at.slice(0, 10) : "—");
+                      const deliveryLabel = isRevoked
+                        ? "Revoked"
+                        : cert.email_status === "delivered"
+                          ? "Delivered"
+                          : cert.email_status === "bounced"
+                            ? "Bounced"
+                            : cert.email_status === "soft_bounce"
+                              ? "Delayed"
+                              : "Issued";
+
+                      return (
+                        <div
+                          key={cert.id}
+                          className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-[#FFF0F5]/60 border border-[#FF8DA1]/30"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-semibold text-[#880E4F]">
+                                {cert.events?.title || "PAHAL Event"}
+                              </p>
+                              <Badge
+                                className={
+                                  isRevoked
+                                    ? "bg-rose-100 text-rose-800 border-rose-200"
+                                    : cert.email_status === "delivered"
+                                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                      : cert.email_status === "bounced"
+                                        ? "bg-amber-100 text-amber-800 border-amber-200"
+                                        : "bg-[#880E4F]/10 text-[#880E4F] border-[#FF8DA1]/40"
+                                }
+                              >
+                                {deliveryLabel}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Issued: {issueDate} • Event Date: {cert.events?.event_date || "—"}
+                            </p>
+                            <p className="text-xs font-mono text-[#880E4F] font-semibold">
+                              ID: {code}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!isRevoked && code && (
+                              <>
+                                <a href={`/api/certificates/download/${encodeURIComponent(code)}`}>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white"
+                                  >
+                                    <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                                    Download PDF
+                                  </Button>
+                                </a>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleCopyVerifyLink(code)}
+                                  className="border-[#FF8DA1]/50 text-[#880E4F]"
+                                >
+                                  <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                                  {copiedCode === code ? "Copied!" : "Copy Verify Link"}
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <Badge className="bg-[#880E4F] text-white font-mono">
-                          {cert.certificate_code}
-                        </Badge>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>

@@ -37,13 +37,58 @@ export type Event = {
 
 export type EventRegistrationStatus = "registered" | "attended" | "cancelled";
 
+export type CertStatus =
+  | "none"
+  | "pending"
+  | "processing"
+  | "sent"
+  | "failed"
+  | "needs_review"
+  | "revoked";
+
+export type EmailStatus =
+  | "pending"
+  | "accepted"
+  | "delivered"
+  | "soft_bounce"
+  | "bounced";
+
+export type CertSnapshot = {
+  full_name: string;
+  qid: string;
+  course: string;
+  batch: string;
+  event_title: string;
+  event_date: string;
+  issue_date: string;
+  template_version: string;
+};
+
 export type EventRegistration = {
   id: string;
   event_id: string;
   user_id: string;
   status: EventRegistrationStatus;
   certificate_code: string | null;
+  cert_status: CertStatus;
+  email_status: EmailStatus;
+  drive_file_id: string | null;
+  storage_year: number | null;
+  brevo_message_id: string | null;
+  claim_token: string | null;
+  processing_started_at: string | null;
+  email_attempted_at: string | null;
+  attempt_count: number;
+  issued_at: string | null;
+  last_error: string | null;
+  cert_snapshot: CertSnapshot | null;
   registered_at: string;
+};
+
+export type EmailQuotaLog = {
+  id: string;
+  registration_id: string;
+  reserved_at: string;
 };
 
 export type SundayVisitApprovalStatus = "pending" | "approved" | "rejected";
@@ -160,11 +205,29 @@ export type Database = {
       };
       event_registrations: {
         Row: EventRegistration;
-        Insert: Omit<EventRegistration, "id" | "registered_at"> & {
+        Insert: Omit<
+          EventRegistration,
+          | "id"
+          | "registered_at"
+          | "cert_status"
+          | "email_status"
+          | "attempt_count"
+        > & {
           id?: string;
           registered_at?: string;
+          cert_status?: CertStatus;
+          email_status?: EmailStatus;
+          attempt_count?: number;
         };
         Update: Partial<Omit<EventRegistration, "id">>;
+      };
+      email_quota_log: {
+        Row: EmailQuotaLog;
+        Insert: Omit<EmailQuotaLog, "id" | "reserved_at"> & {
+          id?: string;
+          reserved_at?: string;
+        };
+        Update: Partial<Omit<EmailQuotaLog, "id">>;
       };
       sunday_visits: {
         Row: SundayVisit;

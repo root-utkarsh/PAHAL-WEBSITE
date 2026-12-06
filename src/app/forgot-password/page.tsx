@@ -3,16 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -21,15 +20,20 @@ export default function ForgotPasswordPage() {
     setErrorMsg("");
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier }),
       });
+      const data = await res.json();
 
-      if (error) {
-        setErrorMsg(error.message);
+      if (!res.ok) {
+        setErrorMsg(data.error || "Unable to process password reset request right now.");
       } else {
-        setSubmitted(true);
+        setSubmittedMsg(
+          data.message ||
+            "If an account exists for those details, a password reset link has been sent to its registered email."
+        );
       }
     } catch {
       setErrorMsg("Unable to process password reset request right now.");
@@ -56,18 +60,18 @@ export default function ForgotPasswordPage() {
             Reset Password
           </CardTitle>
           <CardDescription>
-            Enter the email linked to your PAHAL account to receive a password reset link.
+            Enter your Email Address or Quantum University QID to receive a password reset link.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="px-6 sm:px-8 pb-9">
-          {submitted ? (
+          {submittedMsg ? (
             <div className="space-y-4 text-center">
               <div className="mx-auto h-12 w-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                If an account exists for <span className="font-medium text-[#880E4F]">{email}</span>, a password reset link has been sent. Please check your inbox.
+                {submittedMsg}
               </p>
               <Link
                 href="/login"
@@ -79,16 +83,16 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-[#880E4F] font-medium">
-                  Email Address
+                <Label htmlFor="identifier" className="text-[#880E4F] font-medium">
+                  Email Address or QID
                 </Label>
                 <Input
-                  id="email"
-                  type="email"
+                  id="identifier"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@quantumuniversity.edu.in"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="you@quantumuniversity.edu.in or 25010123"
                   className="h-10 border-stone-200 bg-white"
                 />
               </div>

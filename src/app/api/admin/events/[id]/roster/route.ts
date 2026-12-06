@@ -79,7 +79,7 @@ export async function PATCH(
     .update({ status })
     .eq("id", registrationId)
     .eq("event_id", eventId)
-    .select("id, status")
+    .select("id, status, cert_status")
     .single();
 
   if (error) {

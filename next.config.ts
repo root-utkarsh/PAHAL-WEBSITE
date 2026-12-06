@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingIncludes: {
+    "/api/certificates/**": ["./assets/**/*"],
+    "/verify/**": ["./assets/**/*"],
+  },
 };
 
 export default nextConfig;

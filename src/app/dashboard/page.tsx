@@ -52,7 +52,8 @@ export default async function StudentDashboardPage() {
       .select("*, events(id, title, category, event_date, is_registration_open, max_capacity)")
       .eq("user_id", user.id)
       .not("certificate_code", "is", null)
-      .order("registered_at", { ascending: false }),
+      .in("cert_status", ["sent", "revoked"])
+      .order("issued_at", { ascending: false }),
   ]);
 
   const countsMap = new Map<string, number>();
