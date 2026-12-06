@@ -47,9 +47,10 @@ export async function GET(
     let query = admin
       .from("event_registrations")
       .select(
-        "status, registered_at, profiles(full_name, qid, course, batch, section, phone_number, email)"
+        "status, registered_at, profiles!inner(full_name, qid, course, batch, section, phone_number, email, role)"
       )
       .eq("event_id", eventId)
+      .neq("profiles.role", "admin")
       .order("registered_at", { ascending: false })
       .range(offset, offset + chunkSize - 1);
 

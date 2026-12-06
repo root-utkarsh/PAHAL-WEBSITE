@@ -109,6 +109,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (currentProfile.role === "admin") {
+      return NextResponse.json(
+        { error: "Administrator accounts cannot complete student onboarding." },
+        { status: 403 }
+      );
+    }
+
     const { error: updateError } = await supabase
       .from("profiles")
       .update({

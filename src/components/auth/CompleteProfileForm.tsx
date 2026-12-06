@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, LogOut, UserCheck } from "lucide-react";
+import { Loader2, LogOut, ShieldCheck, UserCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ export function CompleteProfileForm({
   initialSection,
   initialPhone,
   initialWing,
+  isAdmin = false,
 }: {
   initialName: string;
   email: string;
@@ -38,6 +40,7 @@ export function CompleteProfileForm({
   initialSection?: string | null;
   initialPhone?: string | null;
   initialWing?: string | null;
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
   const [fullName, setFullName] = useState(initialName);
@@ -281,6 +284,19 @@ export function CompleteProfileForm({
                 "Save & Continue to Portal"
               )}
             </Button>
+
+            {isAdmin && (
+              <Link href="/admin">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto rounded-xl h-11 border-[#880E4F]/30 text-[#880E4F] hover:bg-[#FFF0F5]"
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Back to Admin Panel
+                </Button>
+              </Link>
+            )}
 
             <Button
               type="button"

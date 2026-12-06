@@ -59,11 +59,27 @@ export async function PATCH(
       { status: 400 }
     );
   }
-  if (role && !["student", "core_team", "admin"].includes(role)) {
-    return NextResponse.json({ error: "Invalid role." }, { status: 400 });
+  if (role && !["student", "core_team"].includes(role)) {
+    return NextResponse.json(
+      { error: "Role must be student or core_team." },
+      { status: 400 }
+    );
   }
 
   const admin = createAdminClient();
+  const { data: targetProfile } = await admin
+    .from("profiles")
+    .select("id, role")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!targetProfile || targetProfile.role === "admin") {
+    return NextResponse.json(
+      { error: "Student account not found." },
+      { status: 404 }
+    );
+  }
+
   if (qid) {
     const { data: qidOwner } = await admin
       .from("profiles")
@@ -94,6 +110,7 @@ export async function PATCH(
     .from("profiles")
     .update(updates)
     .eq("id", id)
+    .neq("role", "admin")
     .select("*")
     .single();
 

@@ -7,6 +7,7 @@ export type StudentDirectoryFilter = {
   course?: string;
   batch?: string;
   section?: string;
+  role?: string;
 };
 
 export function parseStudentDirectoryFilters(
@@ -17,6 +18,7 @@ export function parseStudentDirectoryFilters(
     course: params.get("course")?.trim() || undefined,
     batch: params.get("batch")?.trim() || undefined,
     section: params.get("section")?.trim() || undefined,
+    role: params.get("role")?.trim() || undefined,
   };
 }
 
@@ -28,7 +30,12 @@ export function buildFilteredProfilesQuery(
   let query = admin
     .from("profiles")
     .select("*", options?.withCount ? { count: "exact" } : undefined)
+    .in("role", ["student", "core_team"])
     .order("created_at", { ascending: false });
+
+  if (filters.role === "student" || filters.role === "core_team") {
+    query = query.eq("role", filters.role);
+  }
 
   if (filters.search) {
     const safeSearch = filters.search.replace(/[%(),]/g, "");

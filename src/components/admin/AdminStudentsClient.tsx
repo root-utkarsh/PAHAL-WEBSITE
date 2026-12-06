@@ -59,6 +59,7 @@ export type AdminAnalytics = {
   today_ist: string;
   total_accounts: number;
   completed_profiles: number;
+  core_team_count?: number;
   current_registrations: number;
   past_registrations: number;
   course_breakdown: Array<{ course: string | null; label: string; count: number }>;
@@ -105,10 +106,6 @@ type AdminVisitRow = {
     phone_number: string | null;
     email: string | null;
   } | null;
-  reviewer: {
-    full_name: string | null;
-    email: string | null;
-  } | null;
 };
 
 export function AdminStudentsClient({
@@ -150,6 +147,7 @@ export function AdminStudentsClient({
   const [courseFilter, setCourseFilter] = useState("all");
   const [batchFilter, setBatchFilter] = useState("all");
   const [sectionFilter, setSectionFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
 
   // Admin edit student dialog state
   const [editingStudent, setEditingStudent] = useState<Profile | null>(null);
@@ -181,6 +179,7 @@ export function AdminStudentsClient({
       course?: string;
       batch?: string;
       section?: string;
+      role?: string;
     }) => {
       setStudentsLoading(true);
       const p = opts?.page ?? studentsPage;
@@ -188,6 +187,7 @@ export function AdminStudentsClient({
       const c = opts?.course ?? courseFilter;
       const b = opts?.batch ?? batchFilter;
       const s = opts?.section ?? sectionFilter;
+      const r = opts?.role ?? roleFilter;
 
       const params = new URLSearchParams({
         page: String(p),
@@ -197,6 +197,7 @@ export function AdminStudentsClient({
       if (c && c !== "all") params.set("course", c);
       if (b && b !== "all") params.set("batch", b);
       if (s.trim()) params.set("section", s.trim());
+      if (r && r !== "all") params.set("role", r);
 
       try {
         const res = await fetch(`/api/admin/students?${params.toString()}`);
@@ -209,7 +210,7 @@ export function AdminStudentsClient({
         setStudentsLoading(false);
       }
     },
-    [studentsPage, searchQuery, courseFilter, batchFilter, sectionFilter]
+    [studentsPage, searchQuery, courseFilter, batchFilter, sectionFilter, roleFilter]
   );
 
   const fetchVisits = useCallback(
@@ -366,7 +367,7 @@ export function AdminStudentsClient({
       section: student.section || "",
       phone_number: student.phone_number || "",
       wing: student.wing || "General",
-      role: student.role || "student",
+      role: student.role === "core_team" ? "core_team" : "student",
     });
   };
 
@@ -416,6 +417,7 @@ export function AdminStudentsClient({
     if (courseFilter && courseFilter !== "all") params.set("course", courseFilter);
     if (batchFilter && batchFilter !== "all") params.set("batch", batchFilter);
     if (sectionFilter.trim()) params.set("section", sectionFilter.trim());
+    if (roleFilter && roleFilter !== "all") params.set("role", roleFilter);
     return `/api/admin/students/export?${params.toString()}`;
   };
 
@@ -440,7 +442,7 @@ export function AdminStudentsClient({
             Students &amp; Event Analytics
           </h2>
           <p className="text-sm text-muted-foreground">
-            Manage verified student accounts, event rosters, capacity controls, and rural visit approvals.
+            Manage verified student accounts, Core Member promotions, event rosters, capacity controls, and rural visit approvals.
           </p>
         </div>
       </div>
@@ -450,7 +452,7 @@ export function AdminStudentsClient({
         <Card className="bg-white border-[#FF8DA1]/30 rounded-2xl shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Accounts
+              Total Student Accounts
             </CardTitle>
             <Users className="h-5 w-5 text-[#880E4F]" aria-hidden="true" />
           </CardHeader>
@@ -458,6 +460,11 @@ export function AdminStudentsClient({
             <div className="text-3xl font-bold text-[#880E4F]">
               {analytics.total_accounts}
             </div>
+            {typeof analytics.core_team_count === "number" && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Includes {analytics.core_team_count} Core Member(s)
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -849,7 +856,7 @@ export function AdminStudentsClient({
                           </Badge>
                           {v.reviewed_at && (
                             <p className="text-[11px] text-muted-foreground mt-1">
-                              {v.reviewer?.full_name || v.reviewer?.email || "Admin"} •{" "}
+                              Reviewed •{" "}
                               {new Date(v.reviewed_at).toLocaleDateString()}
                             </p>
                           )}
@@ -932,7 +939,7 @@ export function AdminStudentsClient({
         <TabsContent value="directory" className="space-y-4">
           <Card className="bg-white border-[#FF8DA1]/30 rounded-2xl">
             <CardContent className="p-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="relative lg:col-span-2">
                   <Search
                     className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2"
@@ -948,6 +955,24 @@ export function AdminStudentsClient({
                     className="pl-9 bg-white border-stone-200"
                   />
                 </div>
+
+                <Select
+                  value={roleFilter}
+                  onValueChange={(val) => {
+                    const next = val ?? "all";
+                    setRoleFilter(next);
+                    setStudentsPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full bg-white border-stone-200">
+                    <SelectValue placeholder="Member Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Students</SelectItem>
+                    <SelectItem value="student">Normal Members</SelectItem>
+                    <SelectItem value="core_team">Core Members</SelectItem>
+                  </SelectContent>
+                </Select>
 
                 <Select
                   value={courseFilter}
@@ -1014,6 +1039,7 @@ export function AdminStudentsClient({
                     variant="outline"
                     onClick={() => {
                       setSearchQuery("");
+                      setRoleFilter("all");
                       setCourseFilter("all");
                       setBatchFilter("all");
                       setSectionFilter("");
@@ -1021,6 +1047,7 @@ export function AdminStudentsClient({
                       fetchStudents({
                         page: 1,
                         q: "",
+                        role: "all",
                         course: "all",
                         batch: "all",
                         section: "",
@@ -1105,10 +1132,14 @@ export function AdminStudentsClient({
                         </td>
                         <td className="px-4 py-3">
                           <Badge
-                            variant="outline"
-                            className="capitalize border-[#FF8DA1]/50 text-[#880E4F]"
+                            variant={st.role === "core_team" ? "default" : "outline"}
+                            className={
+                              st.role === "core_team"
+                                ? "bg-[#880E4F] text-white"
+                                : "border-[#FF8DA1]/50 text-[#880E4F]"
+                            }
                           >
-                            {st.role}
+                            {st.role === "core_team" ? "Core Member" : "Student"}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -1467,22 +1498,24 @@ export function AdminStudentsClient({
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="adm_role">Role</Label>
+                <Label htmlFor="adm_role">Membership Role</Label>
                 <Select
                   value={editForm.role}
                   onValueChange={(val) =>
-                    setEditForm({ ...editForm, role: val ?? "student" })
+                    setEditForm({ ...editForm, role: val === "core_team" ? "core_team" : "student" })
                   }
                 >
                   <SelectTrigger id="adm_role" className="w-full">
                     <SelectValue placeholder="Role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="student">student</SelectItem>
-                    <SelectItem value="core_team">core_team</SelectItem>
-                    <SelectItem value="admin">admin</SelectItem>
+                    <SelectItem value="student">Student (Normal Member)</SelectItem>
+                    <SelectItem value="core_team">Core Member (remains a Student)</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground pt-1">
+                  Upgrading to Core Member keeps full Student Portal access, QID, attendance &amp; certificates. Admins are never listed or assigned here.
+                </p>
               </div>
             </div>
 

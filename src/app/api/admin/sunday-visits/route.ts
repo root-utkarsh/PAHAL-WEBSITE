@@ -22,9 +22,10 @@ export async function GET(request: Request) {
   let query = admin
     .from("sunday_visits")
     .select(
-      "*, student:profiles!sunday_visits_user_id_fkey(id, full_name, qid, course, batch, section, phone_number, email), reviewer:profiles!sunday_visits_reviewed_by_fkey(full_name, email)",
+      "id, user_id, visit_date, village_name, hours_logged, notes, approval_status, reviewed_by, reviewed_at, created_at, student:profiles!sunday_visits_user_id_fkey!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
       { count: "exact" }
     )
+    .neq("student.role", "admin")
     .order("visit_date", { ascending: false });
 
   if (status !== "all") {

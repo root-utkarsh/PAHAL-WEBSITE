@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     Wing: p.wing ?? "",
     Phone: p.phone_number ?? "",
     Email: p.email ?? "",
-    Role: p.role,
+    Role: p.role === "core_team" ? "Core Member" : "Student",
     Onboarded: p.is_onboarded ? "Yes" : "No",
     JoinedAt: p.created_at,
   }));

@@ -49,6 +49,7 @@ export async function POST(
     const { data, error } = await admin
       .from("profiles")
       .select("id, qid, full_name, course, batch")
+      .neq("role", "admin")
       .in("qid", chunk);
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

@@ -26,10 +26,11 @@ export async function GET(
   let query = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, certificate_code, registered_at, profiles(id, full_name, qid, course, batch, section, phone_number, email)",
+      "id, event_id, user_id, status, certificate_code, registered_at, profiles!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
+    .neq("profiles.role", "admin")
     .order("registered_at", { ascending: false });
 
   if (statusFilter === "active") {
@@ -74,6 +75,21 @@ export async function PATCH(
   }
 
   const admin = createAdminClient();
+  const { data: existingReg } = await admin
+    .from("event_registrations")
+    .select("id, profiles!inner(role)")
+    .eq("id", registrationId)
+    .eq("event_id", eventId)
+    .neq("profiles.role", "admin")
+    .maybeSingle();
+
+  if (!existingReg) {
+    return NextResponse.json(
+      { error: "Student registration not found." },
+      { status: 404 }
+    );
+  }
+
   const { data, error } = await admin
     .from("event_registrations")
     .update({ status })

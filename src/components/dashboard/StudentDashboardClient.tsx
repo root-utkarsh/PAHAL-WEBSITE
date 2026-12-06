@@ -78,6 +78,8 @@ export function StudentDashboardClient({
   const supabase = useMemo(() => createClient(), []);
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
+  const isReadOnlyAdminPreview =
+    profile.role === "admin" && !profile.is_onboarded;
   const [events, setEvents] = useState<EventWithCount[]>(initialEvents);
   const [registrations, setRegistrations] =
     useState<StudentRegistrationWithEvent[]>(initialRegistrations);
@@ -202,6 +204,7 @@ export function StudentDashboardClient({
 
   const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAdminPreview) return;
     setProfileMsg(null);
     const cleanedPhone = normalizePhone(editPhone);
     const cleanedSection = editSection.trim();
@@ -244,6 +247,13 @@ export function StudentDashboardClient({
   };
 
   const handleRegister = async (eventId: string) => {
+    if (isReadOnlyAdminPreview) {
+      setEventFeedback({
+        type: "err",
+        text: "Admin preview is read-only. Only onboarded student accounts can register for events.",
+      });
+      return;
+    }
     setEventBusyId(eventId);
     setEventFeedback(null);
     try {
@@ -268,6 +278,7 @@ export function StudentDashboardClient({
   };
 
   const handleCancelRegistration = async (eventId: string) => {
+    if (isReadOnlyAdminPreview) return;
     setEventBusyId(eventId);
     setEventFeedback(null);
     try {
@@ -293,6 +304,13 @@ export function StudentDashboardClient({
 
   const handleLogVisit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAdminPreview) {
+      setVisitFeedback({
+        type: "err",
+        text: "Admin preview is read-only. Only onboarded student accounts can log Sunday visits.",
+      });
+      return;
+    }
     setVisitFeedback(null);
 
     const parsedHours = Number(hoursLogged);
@@ -349,6 +367,7 @@ export function StudentDashboardClient({
   };
 
   const handleDeletePendingVisit = async (visitId: string) => {
+    if (isReadOnlyAdminPreview) return;
     setVisitBusyId(visitId);
     setVisitFeedback(null);
     try {
@@ -447,6 +466,30 @@ export function StudentDashboardClient({
       </header>
 
       <main id="main-content" tabIndex={-1} className="container mx-auto px-4 md:px-6 py-8 space-y-8">
+        {isReadOnlyAdminPreview && (
+          <div
+            role="status"
+            className="rounded-2xl border border-[#880E4F]/25 bg-white px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4"
+          >
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-[#880E4F] flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Admin Read-Only Preview Mode
+              </p>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                You are previewing the Student Portal with an admin-only account (no QID or student profile linked). Event registration, Sunday visit logging, and profile editing are disabled.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin">
+                <Button size="sm" className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white">
+                  Back to Admin Panel
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Welcome + Summary Strip */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Digital ID Card */}
@@ -462,52 +505,54 @@ export function StudentDashboardClient({
                       PAHAL — Ek Nanha Kadam • Digital Volunteer ID
                     </p>
                     <h1 className="font-[family-name:var(--font-heading)] text-2xl sm:text-3xl font-bold">
-                      {profile.full_name}
+                      {profile.full_name || "PAHAL Admin"}
                     </h1>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <Badge className="bg-[#FF8DA1] text-[#880E4F] font-semibold border-none">
-                    {calculatedYear}
+                    {isReadOnlyAdminPreview ? "Admin Preview" : calculatedYear}
                   </Badge>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEditPhone(profile.phone_number || "");
-                      setEditSection(profile.section || "");
-                      setEditWing(profile.wing || "General");
-                      setProfileMsg(null);
-                      setIsEditingCard((v) => !v);
-                    }}
-                    className="bg-white/10 hover:bg-white/20 text-white border-white/25"
-                  >
-                    <Edit3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    {isEditingCard ? "Close Edit" : "Edit Contact"}
-                  </Button>
+                  {!isReadOnlyAdminPreview && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditPhone(profile.phone_number || "");
+                        setEditSection(profile.section || "");
+                        setEditWing(profile.wing || "General");
+                        setProfileMsg(null);
+                        setIsEditingCard((v) => !v);
+                      }}
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/25"
+                    >
+                      <Edit3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      {isEditingCard ? "Close Edit" : "Edit Contact"}
+                    </Button>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2 border-t border-white/15 text-sm">
                 <div>
                   <p className="text-white/60 text-xs">Quantum ID (QID)</p>
-                  <p className="font-semibold tracking-wide">{profile.qid}</p>
+                  <p className="font-semibold tracking-wide">{profile.qid || "Not linked"}</p>
                 </div>
                 <div>
                   <p className="text-white/60 text-xs">Course</p>
-                  <p className="font-semibold">{profile.course}</p>
+                  <p className="font-semibold">{profile.course || "—"}</p>
                 </div>
                 <div>
                   <p className="text-white/60 text-xs">Batch &amp; Year</p>
                   <p className="font-semibold">
-                    {profile.batch} ({calculatedYear})
+                    {profile.batch ? `${profile.batch} (${calculatedYear})` : "—"}
                   </p>
                 </div>
                 <div>
                   <p className="text-white/60 text-xs">Section</p>
-                  <p className="font-semibold">{profile.section}</p>
+                  <p className="font-semibold">{profile.section || "—"}</p>
                 </div>
                 <div>
                   <p className="text-white/60 text-xs">PAHAL Wing</p>
@@ -515,7 +560,7 @@ export function StudentDashboardClient({
                 </div>
                 <div>
                   <p className="text-white/60 text-xs">Phone</p>
-                  <p className="font-semibold">{profile.phone_number}</p>
+                  <p className="font-semibold">{profile.phone_number || "—"}</p>
                 </div>
                 <div className="col-span-2 sm:col-span-3">
                   <p className="text-white/60 text-xs">Email</p>
@@ -764,7 +809,7 @@ export function StudentDashboardClient({
                                 <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                                 {reg?.status === "attended" ? "Attended" : "Already Registered"}
                               </Badge>
-                              {canCancel && (
+                              {canCancel && !isReadOnlyAdminPreview && (
                                 <Button
                                   type="button"
                                   size="sm"
@@ -792,6 +837,14 @@ export function StudentDashboardClient({
                             <Badge className="bg-amber-100 text-amber-800 border-amber-200 py-1.5 px-3">
                               Full
                             </Badge>
+                          ) : isReadOnlyAdminPreview ? (
+                            <Button
+                              type="button"
+                              disabled
+                              className="w-full bg-stone-200 text-stone-600 rounded-xl cursor-not-allowed"
+                            >
+                              Admin Preview (Read-Only)
+                            </Button>
                           ) : (
                             <Button
                               type="button"
@@ -853,7 +906,8 @@ export function StudentDashboardClient({
                         </div>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(reg.status)}
-                          {reg.status === "registered" &&
+                          {!isReadOnlyAdminPreview &&
+                            reg.status === "registered" &&
                             reg.events &&
                             reg.events.event_date > todayIST && (
                               <Button
@@ -920,59 +974,66 @@ export function StudentDashboardClient({
                     Log Sunday Rural Visit
                   </CardTitle>
                   <CardDescription>
-                    Submit field visit details for coordinator review.
+                    {isReadOnlyAdminPreview
+                      ? "Disabled in admin preview mode (onboarded students only)."
+                      : "Submit field visit details for coordinator review."}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleLogVisit} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="visit_date">Visit Date</Label>
-                      <Input
-                        id="visit_date"
-                        type="date"
-                        max={todayIST}
-                        required
-                        value={visitDate}
-                        onChange={(e) => setVisitDate(e.target.value)}
-                        className="bg-white border-stone-200"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="village_name">Village / Center Name</Label>
-                      <Input
-                        id="village_name"
-                        required
-                        placeholder="e.g. Mandawar Pathshala"
-                        value={villageName}
-                        onChange={(e) => setVillageName(e.target.value)}
-                        className="bg-white border-stone-200"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="hours_logged">Hours Logged (0.5 – 12)</Label>
-                      <Input
-                        id="hours_logged"
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        max="12"
-                        required
-                        value={hoursLogged}
-                        onChange={(e) => setHoursLogged(e.target.value)}
-                        className="bg-white border-stone-200"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="visit_notes">Activity Notes (optional)</Label>
-                      <Textarea
-                        id="visit_notes"
-                        rows={3}
-                        placeholder="Classes taught, activities conducted..."
-                        value={visitNotes}
-                        onChange={(e) => setVisitNotes(e.target.value)}
-                        className="bg-white border-stone-200"
-                      />
-                    </div>
+                    <fieldset
+                      disabled={isReadOnlyAdminPreview}
+                      className="space-y-4 disabled:opacity-60"
+                    >
+                      <div className="space-y-1.5">
+                        <Label htmlFor="visit_date">Visit Date</Label>
+                        <Input
+                          id="visit_date"
+                          type="date"
+                          max={todayIST}
+                          required
+                          value={visitDate}
+                          onChange={(e) => setVisitDate(e.target.value)}
+                          className="bg-white border-stone-200"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="village_name">Village / Center Name</Label>
+                        <Input
+                          id="village_name"
+                          required
+                          placeholder="e.g. Mandawar Pathshala"
+                          value={villageName}
+                          onChange={(e) => setVillageName(e.target.value)}
+                          className="bg-white border-stone-200"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="hours_logged">Hours Logged (0.5 – 12)</Label>
+                        <Input
+                          id="hours_logged"
+                          type="number"
+                          step="0.5"
+                          min="0.5"
+                          max="12"
+                          required
+                          value={hoursLogged}
+                          onChange={(e) => setHoursLogged(e.target.value)}
+                          className="bg-white border-stone-200"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="visit_notes">Activity Notes (optional)</Label>
+                        <Textarea
+                          id="visit_notes"
+                          rows={3}
+                          placeholder="Classes taught, activities conducted..."
+                          value={visitNotes}
+                          onChange={(e) => setVisitNotes(e.target.value)}
+                          className="bg-white border-stone-200"
+                        />
+                      </div>
+                    </fieldset>
 
                     {visitFeedback && (
                       <div
@@ -989,10 +1050,12 @@ export function StudentDashboardClient({
 
                     <Button
                       type="submit"
-                      disabled={submittingVisit}
+                      disabled={submittingVisit || isReadOnlyAdminPreview}
                       className="w-full bg-[#880E4F] hover:bg-[#880E4F]/90 text-white rounded-xl"
                     >
-                      {submittingVisit ? (
+                      {isReadOnlyAdminPreview ? (
+                        "Admin Preview (Read-Only)"
+                      ) : submittingVisit ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                           Submitting...

@@ -110,7 +110,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isStudentRoute) {
-    if (!isOnboarded) {
+    if (!isOnboarded && !isAdmin) {
       const onboardingUrl = request.nextUrl.clone();
       onboardingUrl.pathname = "/complete-profile";
       onboardingUrl.search = "";

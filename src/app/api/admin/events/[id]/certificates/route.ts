@@ -37,14 +37,15 @@ export async function GET(
   const admin = createAdminClient();
   const dailyLimit = getDailyCertLimit();
 
-  // Compute exact counts per cert_status across attended rows
+  // Compute exact counts per cert_status across non-admin attended rows
   const countQueries = ALL_CERT_STATUSES.map((st) =>
     admin
       .from("event_registrations")
-      .select("*", { count: "exact", head: true })
+      .select("id, profiles!inner(role)", { count: "exact", head: true })
       .eq("event_id", eventId)
       .eq("status", "attended")
       .eq("cert_status", st)
+      .neq("profiles.role", "admin")
   );
 
   const [quotaRes, ...countResults] = await Promise.all([
@@ -65,21 +66,23 @@ export async function GET(
     counts[st] = countResults[idx]?.count ?? 0;
   });
 
-  // Also include revoked rows even if attendance was touched
+  // Also include revoked rows even if attendance was touched (excluding admins)
   const { count: totalRevoked } = await admin
     .from("event_registrations")
-    .select("*", { count: "exact", head: true })
+    .select("id, profiles!inner(role)", { count: "exact", head: true })
     .eq("event_id", eventId)
-    .eq("cert_status", "revoked");
+    .eq("cert_status", "revoked")
+    .neq("profiles.role", "admin");
   counts.revoked = totalRevoked ?? counts.revoked;
 
   let listQuery = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles(id, full_name, qid, course, batch, section, email)",
+      "id, event_id, user_id, status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles!inner(id, full_name, qid, course, batch, section, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
+    .neq("profiles.role", "admin")
     .order("registered_at", { ascending: true });
 
   if (certFilter !== "all") {
@@ -127,12 +130,26 @@ export async function POST(
   const admin = createAdminClient();
 
   if (action === "queue_attended") {
-    const { data, error } = await admin
+    const { data: eligibleRows, error: fetchErr } = await admin
       .from("event_registrations")
-      .update({ cert_status: "pending", last_error: null })
+      .select("id, profiles!inner(role)")
       .eq("event_id", eventId)
       .eq("status", "attended")
       .eq("cert_status", "none")
+      .neq("profiles.role", "admin");
+
+    if (fetchErr) {
+      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+    }
+    const eligibleIds = (eligibleRows ?? []).map((r) => r.id);
+    if (eligibleIds.length === 0) {
+      return NextResponse.json({ ok: true, updatedCount: 0 });
+    }
+
+    const { data, error } = await admin
+      .from("event_registrations")
+      .update({ cert_status: "pending", last_error: null })
+      .in("id", eligibleIds)
       .select("id");
 
     if (error) {
@@ -142,6 +159,21 @@ export async function POST(
   }
 
   if (action === "retry_failed") {
+    const { data: eligibleRows, error: fetchErr } = await admin
+      .from("event_registrations")
+      .select("id, profiles!inner(role)")
+      .eq("event_id", eventId)
+      .eq("cert_status", "failed")
+      .neq("profiles.role", "admin");
+
+    if (fetchErr) {
+      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+    }
+    const eligibleIds = (eligibleRows ?? []).map((r) => r.id);
+    if (eligibleIds.length === 0) {
+      return NextResponse.json({ ok: true, updatedCount: 0 });
+    }
+
     const { data, error } = await admin
       .from("event_registrations")
       .update({
@@ -150,8 +182,7 @@ export async function POST(
         processing_started_at: null,
         last_error: null,
       })
-      .eq("event_id", eventId)
-      .eq("cert_status", "failed")
+      .in("id", eligibleIds)
       .select("id");
 
     if (error) {

@@ -17,7 +17,7 @@ export default async function StudentDashboardPage() {
     redirect("/login?next=/dashboard");
   }
 
-  if (!profile || !profile.is_onboarded) {
+  if (!profile || (!profile.is_onboarded && profile.role !== "admin")) {
     redirect("/complete-profile");
   }
 

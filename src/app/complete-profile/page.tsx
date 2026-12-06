@@ -11,8 +11,12 @@ export default async function CompleteProfilePage() {
     redirect("/login?next=/complete-profile");
   }
 
+  if (profile?.role === "admin") {
+    redirect("/admin");
+  }
+
   if (profile?.is_onboarded) {
-    redirect(profile.role === "admin" ? "/admin" : "/dashboard");
+    redirect("/dashboard");
   }
 
   return (

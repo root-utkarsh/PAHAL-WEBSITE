@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminStudentAnalytics } from "@/lib/student-analytics";
 
 export async function GET() {
   const adminCtx = await getAdminContext();
@@ -8,12 +8,11 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_admin_student_analytics");
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    const analytics = await getAdminStudentAnalytics();
+    return NextResponse.json({ analytics });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to load analytics";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-
-  return NextResponse.json({ analytics: data });
 }

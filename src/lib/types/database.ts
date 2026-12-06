@@ -115,6 +115,7 @@ export type TeamMember = {
   graduation_year: number | null;
   image_url: string | null;
   display_order: number;
+  profile_id?: string | null;
   created_at: string;
 };
 
