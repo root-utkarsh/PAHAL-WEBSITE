@@ -71,6 +71,8 @@ export async function GET(
         new Date().getUTCFullYear();
       const newDriveFileId = await uploadCertificatePdf({
         year: issueYear,
+        eventTitle: snapshot.event_title,
+        eventDate: snapshot.event_date,
         filename: `${code}.pdf`,
         buffer: pdfBuffer,
       });

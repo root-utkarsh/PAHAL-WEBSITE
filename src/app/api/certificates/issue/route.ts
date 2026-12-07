@@ -11,6 +11,7 @@ import {
 import { generateCertificatePdf } from "@/lib/certificates/generatePdf";
 import {
   DriveAuthError,
+  ensureCertificateFolder,
   uploadCertificatePdf,
   verifyDriveAccess,
 } from "@/lib/certificates/googleDrive";
@@ -201,6 +202,8 @@ export async function POST(request: Request) {
     });
   }
 
+  const resolvedFolderByKey = new Map<string, string>();
+
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
 
@@ -288,8 +291,22 @@ export async function POST(request: Request) {
       let driveFileId = row.drive_file_id;
       let storageYear = row.storage_year ?? issueYear;
       if (!driveFileId) {
+        const folderKey = `${issueYear}:${snapshot.event_date}:${snapshot.event_title}`;
+        let targetFolderId = resolvedFolderByKey.get(folderKey);
+        if (!targetFolderId) {
+          targetFolderId = await ensureCertificateFolder({
+            year: issueYear,
+            eventTitle: snapshot.event_title,
+            eventDate: snapshot.event_date,
+          });
+          resolvedFolderByKey.set(folderKey, targetFolderId);
+        }
+
         driveFileId = await uploadCertificatePdf({
           year: issueYear,
+          eventTitle: snapshot.event_title,
+          eventDate: snapshot.event_date,
+          folderId: targetFolderId,
           filename: `${code}.pdf`,
           buffer: pdfBuffer,
         });

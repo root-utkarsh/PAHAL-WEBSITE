@@ -13,7 +13,6 @@ import {
   LogOut,
   Menu,
   X,
-  HeartHandshake,
   GraduationCap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -24,7 +23,6 @@ const navItems = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "Students & Portal", href: "/admin/students", icon: GraduationCap },
   { name: "Events", href: "/admin/events", icon: Calendar },
-  { name: "Causes", href: "/admin/causes", icon: HeartHandshake },
   { name: "Team", href: "/admin/team", icon: Users },
   { name: "Achievements", href: "/admin/achievements", icon: Award },
   { name: "Submissions", href: "/admin/submissions", icon: MessageSquare },

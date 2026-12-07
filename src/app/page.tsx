@@ -4,7 +4,6 @@ import { HeroSection } from "@/components/sections/HeroSection";
 import { ImpactTimeline } from "@/components/sections/ImpactTimeline";
 import { MegaDriveCards } from "@/components/sections/MegaDriveCards";
 import { AwarenessHighlight } from "@/components/sections/AwarenessHighlight";
-import { AdoptACause } from "@/components/sections/AdoptACause";
 import { AnkuranTeaser } from "@/components/sections/AnkuranTeaser";
 import { FindYourWing } from "@/components/sections/FindYourWing";
 import { ActionCenter } from "@/components/sections/ActionCenter";
@@ -44,14 +43,6 @@ export default async function Home() {
     .from("events")
     .select("*")
     .order("event_date", { ascending: false });
-
-  // Fetch active Adopt a Cause campaigns
-  const { data: causes } = await supabase
-    .from("causes")
-    .select("*")
-    .eq("is_active", true)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: false });
 
   const allEvents = events || [];
 
@@ -121,9 +112,6 @@ export default async function Home() {
             <AwarenessHighlight events={awarenessSessions} />
           </div>
         </section>
-
-        {/* Adopt a Cause — Real-Time In-Kind Need Tracker */}
-        <AdoptACause initialCauses={causes || []} />
 
         {/* Compact Ankuran Teaser linking to dedicated /ankuran page */}
         <div id="ankuran">

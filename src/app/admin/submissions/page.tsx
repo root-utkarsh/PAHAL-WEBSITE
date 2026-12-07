@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { downloadCSV } from '@/lib/csv';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Download, Eye, Users, Star, Package, CalendarHeart, HeartHandshake } from 'lucide-react';
+import { Download, Eye, Users, Star, Package, CalendarHeart } from 'lucide-react';
 
 type SubmissionRow = Record<string, unknown> & {
   id: string;
@@ -35,8 +35,6 @@ type SubmissionRow = Record<string, unknown> & {
   department?: string | null;
   rating?: number | null;
   resource_type?: string | null;
-  cause_title?: string | null;
-  pledge_quantity?: number | null;
   message_content?: string | null;
   message?: string | null;
 };
@@ -152,22 +150,50 @@ function DataTable({
   );
 }
 
+function TabHeader({
+  title,
+  count,
+  csvData,
+  csvFilename,
+}: {
+  title: string;
+  count: number;
+  csvData: Record<string, unknown>[];
+  csvFilename: string;
+}) {
+  return (
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+      <div>
+        <h3 className="text-xl font-bold text-[#880E4F]">{title}</h3>
+        <p className="text-sm text-gray-500">{count} submission{count !== 1 ? 's' : ''}</p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={csvData.length === 0}
+        className="border-[#880E4F]/30 text-[#880E4F] hover:bg-[#FFF0F5]"
+        onClick={() => downloadCSV(csvData, csvFilename)}
+      >
+        <Download className="w-4 h-4 mr-2" aria-hidden="true" />
+        Download CSV
+      </Button>
+    </div>
+  );
+}
+
 // ─── MAIN PAGE ───────────────────────────────────────────────
 export default function SubmissionsAdminPage() {
   const [volunteers, setVolunteers] = useState<SubmissionRow[]>([]);
   const [reviews, setReviews] = useState<SubmissionRow[]>([]);
   const [resources, setResources] = useState<SubmissionRow[]>([]);
-  const [causePledges, setCausePledges] = useState<SubmissionRow[]>([]);
   const [eventVolunteers, setEventVolunteers] = useState<EventVolunteerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<Record<string, unknown> | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const fetchAll = useCallback(async () => {
-    setLoading(true);
-
     const [subsResult, evResult] = await Promise.all([
       supabase
         .from('submissions')
@@ -183,14 +209,34 @@ export default function SubmissionsAdminPage() {
     setVolunteers(subs.filter((s) => s.submission_type === 'volunteer' || s.type === 'volunteer'));
     setReviews(subs.filter((s) => s.submission_type === 'review' || s.type === 'review'));
     setResources(subs.filter((s) => s.submission_type === 'resource' || s.type === 'resource'));
-    setCausePledges(subs.filter((s) => s.submission_type === 'cause_pledge' || s.type === 'cause_pledge'));
     setEventVolunteers((evResult.data || []) as EventVolunteerRow[]);
     setLoading(false);
-  }, []);
+  }, [supabase]);
 
   useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    let active = true;
+    Promise.all([
+      supabase
+        .from('submissions')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('event_volunteers')
+        .select('*')
+        .order('created_at', { ascending: false }),
+    ]).then(([subsResult, evResult]) => {
+      if (!active) return;
+      const subs = (subsResult.data || []) as SubmissionRow[];
+      setVolunteers(subs.filter((s) => s.submission_type === 'volunteer' || s.type === 'volunteer'));
+      setReviews(subs.filter((s) => s.submission_type === 'review' || s.type === 'review'));
+      setResources(subs.filter((s) => s.submission_type === 'resource' || s.type === 'resource'));
+      setEventVolunteers((evResult.data || []) as EventVolunteerRow[]);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
 
   const handleUpdateSubmissionStatus = async (id: string, newStatus: string) => {
     await supabase.from('submissions').update({ status: newStatus }).eq('id', id);
@@ -359,86 +405,6 @@ export default function SubmissionsAdminPage() {
     },
   ];
 
-  const causePledgeCols = [
-    {
-      key: 'name',
-      label: 'Name / Phone',
-      render: (row: Record<string, unknown>) => (
-        <div>
-          <div className="font-medium">{row.name as string}</div>
-          <div className="text-gray-500 text-xs">{(row.phone as string) || (row.email as string) || '—'}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'cause_title',
-      label: 'Cause',
-      render: (row: Record<string, unknown>) => (
-        <Badge className="bg-[#FFF0F5] text-[#880E4F] hover:bg-[#FFF0F5]">
-          {(row.cause_title as string) || 'Cause Drive'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'pledge_quantity',
-      label: 'Qty',
-      render: (row: Record<string, unknown>) =>
-        row.pledge_quantity ? (
-          <span className="font-semibold text-[#880E4F]">{String(row.pledge_quantity)}</span>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      key: 'course_or_qid',
-      label: 'Course / Q-ID',
-      render: (row: Record<string, unknown>) =>
-        row.course_or_qid || row.qid ? (
-          <span className="font-mono text-xs bg-[#FFF0F5] px-2 py-0.5 rounded text-[#880E4F]">
-            {String(row.course_or_qid || row.qid)}
-          </span>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      key: 'created_at',
-      label: 'Date',
-      render: (row: Record<string, unknown>) =>
-        new Date(row.created_at as string).toLocaleDateString(),
-    },
-  ];
-
-  // ─── Tab header helper ──────────────────────────
-  const TabHeader = ({
-    title,
-    count,
-    csvData,
-    csvFilename,
-  }: {
-    title: string;
-    count: number;
-    csvData: Record<string, unknown>[];
-    csvFilename: string;
-  }) => (
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-      <div>
-        <h3 className="text-xl font-bold text-[#880E4F]">{title}</h3>
-        <p className="text-sm text-gray-500">{count} submission{count !== 1 ? 's' : ''}</p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={csvData.length === 0}
-        className="border-[#880E4F]/30 text-[#880E4F] hover:bg-[#FFF0F5]"
-        onClick={() => downloadCSV(csvData, csvFilename)}
-      >
-        <Download className="w-4 h-4 mr-2" aria-hidden="true" />
-        Download CSV
-      </Button>
-    </div>
-  );
-
   return (
     <div className="space-y-6">
       <h2 className="text-3xl font-heading font-bold text-[#880E4F]">Submissions & Inquiries</h2>
@@ -456,10 +422,6 @@ export default function SubmissionsAdminPage() {
           <TabsTrigger value="resources" className="rounded-lg data-[state=active]:bg-[#880E4F] data-[state=active]:text-white gap-1.5">
             <Package className="w-4 h-4" aria-hidden="true" /> Resource Drive
             <Badge className="bg-[#FF8DA1]/20 text-[#880E4F] text-xs ml-1 hover:bg-[#FF8DA1]/20">{resources.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="cause-pledges" className="rounded-lg data-[state=active]:bg-[#880E4F] data-[state=active]:text-white gap-1.5">
-            <HeartHandshake className="w-4 h-4" aria-hidden="true" /> Cause Pledges
-            <Badge className="bg-[#FF8DA1]/20 text-[#880E4F] text-xs ml-1 hover:bg-[#FF8DA1]/20">{causePledges.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="event-volunteers" className="rounded-lg data-[state=active]:bg-[#880E4F] data-[state=active]:text-white gap-1.5">
             <CalendarHeart className="w-4 h-4" aria-hidden="true" /> Event Volunteers
@@ -483,12 +445,6 @@ export default function SubmissionsAdminPage() {
         <TabsContent value="resources" className="mt-6">
           <TabHeader title="Resource Drive Pledges" count={resources.length} csvData={resources} csvFilename="pahal-resource-drive" />
           <DataTable columns={resourceCols} data={resources} loading={loading} onUpdateStatus={handleUpdateSubmissionStatus} onView={openDetail} emptyMessage="No resource drive pledges yet." />
-        </TabsContent>
-
-        {/* Cause Pledges */}
-        <TabsContent value="cause-pledges" className="mt-6">
-          <TabHeader title="Adopt a Cause Pledges" count={causePledges.length} csvData={causePledges} csvFilename="pahal-cause-pledges" />
-          <DataTable columns={causePledgeCols} data={causePledges} loading={loading} onUpdateStatus={handleUpdateSubmissionStatus} onView={openDetail} emptyMessage="No Adopt a Cause pledges yet." />
         </TabsContent>
 
         {/* Event Volunteers */}

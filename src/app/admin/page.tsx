@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { createClient } from '@/lib/supabase/client';
-import { Calendar, Users, Award, MessageSquare, CalendarHeart, HeartHandshake } from 'lucide-react';
+import { Calendar, Users, Award, MessageSquare, CalendarHeart } from 'lucide-react';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState({
@@ -13,10 +13,9 @@ export default function AdminDashboard() {
     submissions: 0,
     pendingSubmissions: 0,
     eventVolunteers: 0,
-    causes: 0,
   });
   const [loading, setLoading] = useState(true);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
     async function fetchStats() {
@@ -28,7 +27,6 @@ export default function AdminDashboard() {
           { count: submissionsCount },
           { count: pendingCount },
           { count: eventVolunteersCount },
-          { count: causesCount }
         ] = await Promise.all([
           supabase.from('events').select('*', { count: 'exact', head: true }),
           supabase.from('team_members').select('*', { count: 'exact', head: true }),
@@ -36,7 +34,6 @@ export default function AdminDashboard() {
           supabase.from('submissions').select('*', { count: 'exact', head: true }),
           supabase.from('submissions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
           supabase.from('event_volunteers').select('*', { count: 'exact', head: true }),
-          supabase.from('causes').select('*', { count: 'exact', head: true }).eq('is_active', true)
         ]);
 
         setStats({
@@ -46,7 +43,6 @@ export default function AdminDashboard() {
           submissions: submissionsCount || 0,
           pendingSubmissions: pendingCount || 0,
           eventVolunteers: eventVolunteersCount || 0,
-          causes: causesCount || 0,
         });
       } catch (error) {
         console.error('Error fetching stats:', error);
@@ -56,7 +52,7 @@ export default function AdminDashboard() {
     }
 
     fetchStats();
-  }, []);
+  }, [supabase]);
 
   const statCards = [
     { title: 'Total Events', value: stats.events, icon: Calendar, color: 'text-blue-600' },
@@ -74,12 +70,6 @@ export default function AdminDashboard() {
       value: stats.eventVolunteers,
       icon: CalendarHeart,
       color: 'text-pink-600'
-    },
-    {
-      title: 'Active Causes',
-      value: stats.causes,
-      icon: HeartHandshake,
-      color: 'text-rose-600'
     },
   ];
 

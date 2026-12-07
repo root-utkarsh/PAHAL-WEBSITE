@@ -98,54 +98,119 @@ export async function verifyDriveAccess(): Promise<void> {
   }
 }
 
+function escapeDriveQueryValue(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
 /**
- * Finds or creates a subfolder named `<year>` inside `GOOGLE_DRIVE_ROOT_FOLDER_ID`.
+ * Formats an event subfolder name cleanly for Google Drive (e.g. `2026-12-15 - Ankuran 2026`).
  */
-export async function ensureYearFolder(year: number): Promise<string> {
+export function formatEventFolderName(
+  eventTitle?: string | null,
+  eventDate?: string | null
+): string {
+  const cleanTitle = (eventTitle || "PAHAL Event")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\/\\<>:"|?*]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
+  const safeTitle = cleanTitle || "PAHAL Event";
+  const cleanDate = (eventDate || "").trim();
+  return cleanDate ? `${cleanDate} - ${safeTitle}` : safeTitle;
+}
+
+async function ensureSubfolder(
+  drive: ReturnType<typeof google.drive>,
+  parentId: string,
+  folderName: string
+): Promise<string> {
+  const escapedName = escapeDriveQueryValue(folderName);
+  const listRes = await drive.files.list({
+    q: `name = '${escapedName}' and '${parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: "files(id, name)",
+    spaces: "drive",
+    pageSize: 5,
+  });
+
+  const existing = listRes.data.files?.[0];
+  if (existing?.id) return existing.id;
+
+  const created = await drive.files.create({
+    requestBody: {
+      name: folderName,
+      mimeType: "application/vnd.google-apps.folder",
+      parents: [parentId],
+    },
+    fields: "id",
+  });
+
+  if (!created.data.id) {
+    throw new Error(`Drive created folder "${folderName}" without returning an id.`);
+  }
+  return created.data.id;
+}
+
+/**
+ * Finds or creates `<year>` (and `<event_date> - <event_title>` when provided)
+ * inside `GOOGLE_DRIVE_ROOT_FOLDER_ID`.
+ */
+export async function ensureCertificateFolder(options: {
+  year: number;
+  eventTitle?: string | null;
+  eventDate?: string | null;
+}): Promise<string> {
   try {
     const { drive, rootFolderId } = getDriveClient();
-    const yearStr = String(year);
-    const listRes = await drive.files.list({
-      q: `name = '${yearStr}' and '${rootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-      fields: "files(id, name)",
-      spaces: "drive",
-      pageSize: 5,
-    });
+    const yearFolderId = await ensureSubfolder(
+      drive,
+      rootFolderId,
+      String(options.year)
+    );
 
-    const existing = listRes.data.files?.[0];
-    if (existing?.id) return existing.id;
-
-    const created = await drive.files.create({
-      requestBody: {
-        name: yearStr,
-        mimeType: "application/vnd.google-apps.folder",
-        parents: [rootFolderId],
-      },
-      fields: "id",
-    });
-
-    if (!created.data.id) {
-      throw new Error("Drive created year folder without returning an id.");
+    if (!options.eventTitle?.trim() && !options.eventDate?.trim()) {
+      return yearFolderId;
     }
-    return created.data.id;
+
+    const eventFolderName = formatEventFolderName(
+      options.eventTitle,
+      options.eventDate
+    );
+    return await ensureSubfolder(drive, yearFolderId, eventFolderName);
   } catch (err) {
     throw wrapDriveError(err);
   }
 }
 
 /**
- * Uploads a certificate PDF to the `<year>` folder without creating public permissions.
- * Checks if a file with the same name already exists to avoid duplicate files on retry.
+ * Finds or creates a subfolder named `<year>` inside `GOOGLE_DRIVE_ROOT_FOLDER_ID`.
+ */
+export async function ensureYearFolder(year: number): Promise<string> {
+  return ensureCertificateFolder({ year });
+}
+
+/**
+ * Uploads a certificate PDF to the target event folder (`<year>/<event_date> - <event_title>`)
+ * without creating public permissions. Reuses a pre-resolved `folderId` when provided.
  */
 export async function uploadCertificatePdf(options: {
   year: number;
+  eventTitle?: string | null;
+  eventDate?: string | null;
+  folderId?: string;
   filename: string;
   buffer: Buffer;
 }): Promise<string> {
   try {
     const { drive } = getDriveClient();
-    const folderId = await ensureYearFolder(options.year);
-    const safeName = options.filename.replace(/'/g, "\\'");
+    const folderId =
+      options.folderId ||
+      (await ensureCertificateFolder({
+        year: options.year,
+        eventTitle: options.eventTitle,
+        eventDate: options.eventDate,
+      }));
+    const safeName = escapeDriveQueryValue(options.filename);
 
     const existingList = await drive.files.list({
       q: `name = '${safeName}' and '${folderId}' in parents and trashed = false`,
