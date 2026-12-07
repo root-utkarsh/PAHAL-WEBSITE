@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Participation &amp; Certificate Records:</strong> Event registrations, attendance status, immutable certificate snapshots (name, QID, course, batch, event title/date, issue date), verification IDs, transactional email delivery status, and self-logged Sunday rural visit dates, village names, hours, and notes.
               </li>
               <li>
-                <strong>Public Action Center &amp; Volunteer Forms:</strong> Information voluntarily submitted through our public volunteer, cause pledge, review, or resource donation forms.
+                <strong>Public Action Center &amp; Volunteer Forms:</strong> Information voluntarily submitted through our public volunteer application, event volunteer, or review forms.
               </li>
             </ul>
           </section>

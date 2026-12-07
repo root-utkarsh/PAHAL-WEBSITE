@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion } from 'motion/react'
 import { CheckCircle2, Loader2, CalendarHeart } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -33,6 +33,33 @@ const DEPARTMENT_LABELS: Record<string, string> = {
   events: 'Media, Tech & Logistics',
 }
 
+function FieldError({ id, fieldErrors }: { id: string; fieldErrors: Record<string, string> }) {
+  return fieldErrors[id] ? (
+    <p id={`${id}-error`} role="alert" className="text-xs text-red-600 font-sans">
+      {fieldErrors[id]}
+    </p>
+  ) : null
+}
+
+function SubmitButton({ label, submitting }: { label: string; submitting: boolean }) {
+  return (
+    <button
+      type="submit"
+      disabled={submitting}
+      className="w-full bg-primary text-white hover:bg-primary/90 py-3 rounded-xl font-medium transition-colors font-sans mt-4 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+    >
+      {submitting ? (
+        <>
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+          Submitting...
+        </>
+      ) : (
+        label
+      )}
+    </button>
+  )
+}
+
 export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) {
   const [activeTab, setActiveTab] = useState('volunteer')
   const [selectedDepartment, setSelectedDepartment] = useState('')
@@ -45,7 +72,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
   )
   const [loadingEvents, setLoadingEvents] = useState(!initialEvents || initialEvents.length === 0)
 
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   // Sync ?wing= query parameter on mount and listen for FindYourWing selections
   useEffect(() => {
@@ -106,7 +133,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     }
 
     fetchLiveEvents()
-  }, [])
+  }, [supabase])
 
   const clearFieldError = (key: string) => {
     if (fieldErrors[key]) {
@@ -149,13 +176,6 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     'aria-invalid': Boolean(fieldErrors[key]) || undefined,
     'aria-describedby': fieldErrors[key] ? `${key}-error` : undefined,
   })
-
-  const FieldError = ({ id }: { id: string }) =>
-    fieldErrors[id] ? (
-      <p id={`${id}-error`} role="alert" className="text-xs text-red-600 font-sans">
-        {fieldErrors[id]}
-      </p>
-    ) : null
 
   const handleVolunteerSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -237,45 +257,6 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     setTimeout(() => setSubmitStatus('idle'), 3000)
   }
 
-  const handleResourceSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const form = e.currentTarget as HTMLFormElement
-    const formData = new FormData(form)
-
-    const ok = validateFields('rd', formData, [
-      { field: 'name', label: 'Full Name', required: true },
-      { field: 'email', label: 'Email Address', required: true, type: 'email' },
-      { field: 'qid', label: 'Q-ID', type: 'qid' },
-      { field: 'resourceType', label: 'Resource Type', required: true },
-      { field: 'message', label: 'Additional Details', required: true },
-    ])
-    if (!ok) return
-
-    setSubmitStatus('submitting')
-    setErrorMessage('')
-    const qid = (formData.get('qid') as string)?.trim() || null
-
-    const { error } = await supabase.from('submissions').insert({
-      submission_type: 'resource',
-      name: formData.get('name') as string,
-      email: formData.get('email') as string,
-      qid,
-      resource_type: formData.get('resourceType') as string,
-      message_content: formData.get('message') as string,
-    })
-
-    if (error) {
-      setSubmitStatus('error')
-      setErrorMessage('Something went wrong. Please try again.')
-      console.error('Resource submission error:', error)
-      return
-    }
-
-    setSubmitStatus('success')
-    form.reset()
-    setTimeout(() => setSubmitStatus('idle'), 3000)
-  }
-
   const handleEventVolunteerSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const form = e.currentTarget as HTMLFormElement
@@ -318,23 +299,6 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     setTimeout(() => setSubmitStatus('idle'), 3000)
   }
 
-  const SubmitButton = ({ label }: { label: string }) => (
-    <button
-      type="submit"
-      disabled={submitStatus === 'submitting'}
-      className="w-full bg-primary text-white hover:bg-primary/90 py-3 rounded-xl font-medium transition-colors font-sans mt-4 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-    >
-      {submitStatus === 'submitting' ? (
-        <>
-          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-          Submitting...
-        </>
-      ) : (
-        label
-      )}
-    </button>
-  )
-
   return (
     <section aria-labelledby="action-center-heading" className="w-full py-20 bg-background text-primary" id="action-center">
       <div className="container px-4 md:px-6 mx-auto max-w-4xl">
@@ -372,12 +336,6 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                 className="rounded-full px-6 py-2 border border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white font-sans text-sm md:text-base whitespace-nowrap transition-all"
               >
                 Submit Review
-              </TabsTrigger>
-              <TabsTrigger
-                value="resources"
-                className="rounded-full px-6 py-2 border border-primary/20 data-[state=active]:bg-primary data-[state=active]:text-white font-sans text-sm md:text-base whitespace-nowrap transition-all"
-              >
-                Resource Drive Gateway
               </TabsTrigger>
               <TabsTrigger
                 value="event-volunteer"
@@ -433,7 +391,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('v-name')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="v-name" />
+                        <FieldError fieldErrors={fieldErrors} id="v-name" />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="v-email" className="text-primary font-medium">Email Address</Label>
@@ -446,7 +404,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('v-email')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="v-email" />
+                        <FieldError fieldErrors={fieldErrors} id="v-email" />
                       </div>
                     </div>
 
@@ -468,7 +426,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('v-qid')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="v-qid" />
+                        <FieldError fieldErrors={fieldErrors} id="v-qid" />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="v-phone" className="text-primary font-medium">Phone Number</Label>
@@ -527,10 +485,10 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         {...fieldErrorProps('v-message')}
                         className="min-h-[120px] input-glow border-primary/20 focus-visible:ring-primary font-sans resize-none"
                       />
-                      <FieldError id="v-message" />
+                      <FieldError fieldErrors={fieldErrors} id="v-message" />
                     </div>
 
-                    <SubmitButton label="Submit Application" />
+                    <SubmitButton submitting={submitStatus === 'submitting'} label="Submit Application" />
                   </form>
                 </TabsContent>
 
@@ -548,7 +506,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('r-name')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="r-name" />
+                        <FieldError fieldErrors={fieldErrors} id="r-name" />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="r-email" className="text-primary font-medium">Email Address</Label>
@@ -561,7 +519,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('r-email')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="r-email" />
+                        <FieldError fieldErrors={fieldErrors} id="r-email" />
                       </div>
                     </div>
 
@@ -582,7 +540,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('r-qid')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                         />
-                        <FieldError id="r-qid" />
+                        <FieldError fieldErrors={fieldErrors} id="r-qid" />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="r-rating" className="text-primary font-medium">Rating (1-5)</Label>
@@ -597,7 +555,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('r-rating')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans max-w-[120px]"
                         />
-                        <FieldError id="r-rating" />
+                        <FieldError fieldErrors={fieldErrors} id="r-rating" />
                       </div>
                     </div>
 
@@ -611,104 +569,10 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         {...fieldErrorProps('r-review')}
                         className="min-h-[150px] input-glow border-primary/20 focus-visible:ring-primary font-sans resize-none"
                       />
-                      <FieldError id="r-review" />
+                      <FieldError fieldErrors={fieldErrors} id="r-review" />
                     </div>
 
-                    <SubmitButton label="Submit Review" />
-                  </form>
-                </TabsContent>
-
-                {/* ──────────── RESOURCE DRIVE GATEWAY ──────────── */}
-                <TabsContent value="resources" className="mt-0">
-                  <form noValidate onSubmit={handleResourceSubmit} className="space-y-6">
-                    <div className="bg-[#FFF0F5] p-4 rounded-xl border border-[#FF8DA1]/30 mb-6">
-                      <p className="text-sm font-sans text-primary">
-                        <strong>Current Needs:</strong> We are currently accepting clean clothes, gently used books, unused stationery, and non-perishable food items.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="rd-name" className="text-primary font-medium">Full Name</Label>
-                        <Input
-                          id="rd-name"
-                          name="name"
-                          required
-                          onChange={() => clearFieldError('rd-name')}
-                          {...fieldErrorProps('rd-name')}
-                          className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
-                        />
-                        <FieldError id="rd-name" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="rd-email" className="text-primary font-medium">Email Address</Label>
-                        <Input
-                          id="rd-email"
-                          name="email"
-                          type="email"
-                          required
-                          onChange={() => clearFieldError('rd-email')}
-                          {...fieldErrorProps('rd-email')}
-                          className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
-                        />
-                        <FieldError id="rd-email" />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="rd-qid" className="text-primary font-medium">Q-ID</Label>
-                        <Input
-                          id="rd-qid"
-                          name="qid"
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={9}
-                          pattern="[0-9]{1,9}"
-                          onChange={() => clearFieldError('rd-qid')}
-                          onInput={(e) => {
-                            e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 9);
-                          }}
-                          {...fieldErrorProps('rd-qid')}
-                          className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
-                        />
-                        <FieldError id="rd-qid" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="rd-type" className="text-primary font-medium">Resource Type</Label>
-                        <Select name="resourceType" required onValueChange={() => clearFieldError('rd-resourceType')}>
-                          <SelectTrigger
-                            id="rd-type"
-                            {...fieldErrorProps('rd-resourceType')}
-                            className="input-glow border-primary/20 focus:ring-primary font-sans"
-                          >
-                            <SelectValue placeholder="Select what you're donating" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="books">Books</SelectItem>
-                            <SelectItem value="clothes">Clothes</SelectItem>
-                            <SelectItem value="stationery">Stationery</SelectItem>
-                            <SelectItem value="other">Other</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FieldError id="rd-resourceType" />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="rd-message" className="text-primary font-medium">Additional Details</Label>
-                      <Textarea
-                        id="rd-message"
-                        name="message"
-                        required
-                        onChange={() => clearFieldError('rd-message')}
-                        {...fieldErrorProps('rd-message')}
-                        className="min-h-[100px] input-glow border-primary/20 focus-visible:ring-primary font-sans resize-none"
-                      />
-                      <FieldError id="rd-message" />
-                    </div>
-
-                    <SubmitButton label="Pledge Donation" />
+                    <SubmitButton submitting={submitStatus === 'submitting'} label="Submit Review" />
                   </form>
                 </TabsContent>
 
@@ -756,7 +620,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                             {...fieldErrorProps('ev-name')}
                             className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                           />
-                          <FieldError id="ev-name" />
+                          <FieldError fieldErrors={fieldErrors} id="ev-name" />
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="ev-email" className="text-primary font-medium">Email Address</Label>
@@ -769,7 +633,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                             {...fieldErrorProps('ev-email')}
                             className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                           />
-                          <FieldError id="ev-email" />
+                          <FieldError fieldErrors={fieldErrors} id="ev-email" />
                         </div>
                       </div>
 
@@ -791,7 +655,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                             {...fieldErrorProps('ev-qid')}
                             className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
                           />
-                          <FieldError id="ev-qid" />
+                          <FieldError fieldErrors={fieldErrors} id="ev-qid" />
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="ev-phone" className="text-primary font-medium">Phone Number</Label>
@@ -817,7 +681,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                             ))}
                           </SelectContent>
                         </Select>
-                        <FieldError id="ev-eventName" />
+                        <FieldError fieldErrors={fieldErrors} id="ev-eventName" />
                       </div>
 
                       <div className="space-y-2">
@@ -830,10 +694,10 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           {...fieldErrorProps('ev-message')}
                           className="min-h-[120px] input-glow border-primary/20 focus-visible:ring-primary font-sans resize-none"
                         />
-                        <FieldError id="ev-message" />
+                        <FieldError fieldErrors={fieldErrors} id="ev-message" />
                       </div>
 
-                      <SubmitButton label="Sign Up for this Event" />
+                      <SubmitButton submitting={submitStatus === 'submitting'} label="Sign Up for this Event" />
                     </form>
                   )}
                 </TabsContent>

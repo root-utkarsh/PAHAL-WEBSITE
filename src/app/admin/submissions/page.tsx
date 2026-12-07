@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Download, Eye, Users, Star, Package, CalendarHeart } from 'lucide-react';
+import { Download, Eye, Users, Star, CalendarHeart } from 'lucide-react';
 
 type SubmissionRow = Record<string, unknown> & {
   id: string;
@@ -34,7 +34,6 @@ type SubmissionRow = Record<string, unknown> & {
   phone?: string | null;
   department?: string | null;
   rating?: number | null;
-  resource_type?: string | null;
   message_content?: string | null;
   message?: string | null;
 };
@@ -185,7 +184,6 @@ function TabHeader({
 export default function SubmissionsAdminPage() {
   const [volunteers, setVolunteers] = useState<SubmissionRow[]>([]);
   const [reviews, setReviews] = useState<SubmissionRow[]>([]);
-  const [resources, setResources] = useState<SubmissionRow[]>([]);
   const [eventVolunteers, setEventVolunteers] = useState<EventVolunteerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<Record<string, unknown> | null>(null);
@@ -208,7 +206,6 @@ export default function SubmissionsAdminPage() {
     const subs = (subsResult.data || []) as SubmissionRow[];
     setVolunteers(subs.filter((s) => s.submission_type === 'volunteer' || s.type === 'volunteer'));
     setReviews(subs.filter((s) => s.submission_type === 'review' || s.type === 'review'));
-    setResources(subs.filter((s) => s.submission_type === 'resource' || s.type === 'resource'));
     setEventVolunteers((evResult.data || []) as EventVolunteerRow[]);
     setLoading(false);
   }, [supabase]);
@@ -229,7 +226,6 @@ export default function SubmissionsAdminPage() {
       const subs = (subsResult.data || []) as SubmissionRow[];
       setVolunteers(subs.filter((s) => s.submission_type === 'volunteer' || s.type === 'volunteer'));
       setReviews(subs.filter((s) => s.submission_type === 'review' || s.type === 'review'));
-      setResources(subs.filter((s) => s.submission_type === 'resource' || s.type === 'resource'));
       setEventVolunteers((evResult.data || []) as EventVolunteerRow[]);
       setLoading(false);
     });
@@ -324,46 +320,6 @@ export default function SubmissionsAdminPage() {
     },
   ];
 
-  const resourceCols = [
-    {
-      key: 'name',
-      label: 'Name / Email',
-      render: (row: Record<string, unknown>) => (
-        <div>
-          <div className="font-medium">{row.name as string}</div>
-          <div className="text-gray-500 text-xs">{row.email as string}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'qid',
-      label: 'Q-ID',
-      render: (row: Record<string, unknown>) =>
-        row.qid ? (
-          <span className="font-mono text-xs font-semibold bg-[#FFF0F5] px-2 py-0.5 rounded text-[#880E4F]">
-            {String(row.qid)}
-          </span>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      key: 'resource_type',
-      label: 'Resource Type',
-      render: (row: Record<string, unknown>) => (
-        <Badge variant="outline" className="capitalize">
-          {(row.resource_type as string) || '—'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'created_at',
-      label: 'Date',
-      render: (row: Record<string, unknown>) =>
-        new Date(row.created_at as string).toLocaleDateString(),
-    },
-  ];
-
   const eventVolunteerCols = [
     {
       key: 'name',
@@ -419,10 +375,6 @@ export default function SubmissionsAdminPage() {
             <Star className="w-4 h-4" aria-hidden="true" /> Reviews
             <Badge className="bg-[#FF8DA1]/20 text-[#880E4F] text-xs ml-1 hover:bg-[#FF8DA1]/20">{reviews.length}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="resources" className="rounded-lg data-[state=active]:bg-[#880E4F] data-[state=active]:text-white gap-1.5">
-            <Package className="w-4 h-4" aria-hidden="true" /> Resource Drive
-            <Badge className="bg-[#FF8DA1]/20 text-[#880E4F] text-xs ml-1 hover:bg-[#FF8DA1]/20">{resources.length}</Badge>
-          </TabsTrigger>
           <TabsTrigger value="event-volunteers" className="rounded-lg data-[state=active]:bg-[#880E4F] data-[state=active]:text-white gap-1.5">
             <CalendarHeart className="w-4 h-4" aria-hidden="true" /> Event Volunteers
             <Badge className="bg-[#FF8DA1]/20 text-[#880E4F] text-xs ml-1 hover:bg-[#FF8DA1]/20">{eventVolunteers.length}</Badge>
@@ -439,12 +391,6 @@ export default function SubmissionsAdminPage() {
         <TabsContent value="reviews" className="mt-6">
           <TabHeader title="Reviews" count={reviews.length} csvData={reviews} csvFilename="pahal-reviews" />
           <DataTable columns={reviewCols} data={reviews} loading={loading} onUpdateStatus={handleUpdateSubmissionStatus} onView={openDetail} emptyMessage="No reviews submitted yet." />
-        </TabsContent>
-
-        {/* Resource Drive */}
-        <TabsContent value="resources" className="mt-6">
-          <TabHeader title="Resource Drive Pledges" count={resources.length} csvData={resources} csvFilename="pahal-resource-drive" />
-          <DataTable columns={resourceCols} data={resources} loading={loading} onUpdateStatus={handleUpdateSubmissionStatus} onView={openDetail} emptyMessage="No resource drive pledges yet." />
         </TabsContent>
 
         {/* Event Volunteers */}

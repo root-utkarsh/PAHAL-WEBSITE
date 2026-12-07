@@ -95,13 +95,6 @@ export function Navbar() {
           >
             Student Portal
           </Link>
-          <Link
-            href="/#action-center"
-            onClick={(e) => handleLinkClick(e, '/#action-center')}
-            className="px-5 py-2 rounded-full bg-[#880E4F] text-white text-sm font-medium hover:bg-[#880E4F]/90 transition-colors"
-          >
-            Donate
-          </Link>
         </nav>
 
         {/* Mobile Toggle */}
@@ -144,13 +137,6 @@ export function Navbar() {
                 className="text-2xl font-heading font-semibold text-[#880E4F]"
               >
                 Student Portal
-              </Link>
-              <Link
-                href="/#action-center"
-                onClick={(e) => handleLinkClick(e, '/#action-center')}
-                className="mt-4 px-6 py-3 text-center rounded-full bg-[#880E4F] text-white text-lg font-medium"
-              >
-                Donate Now
               </Link>
             </motion.nav>
           )}
