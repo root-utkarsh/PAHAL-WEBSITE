@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
+import { QID_LENGTH, sanitizeQidInput } from "@/lib/academic";
 
 function LoginFormContent() {
   const [mode, setMode] = useState<"qid" | "email">("qid");
@@ -129,9 +130,17 @@ function LoginFormContent() {
                   id="identifier"
                   type={mode === "email" ? "email" : "text"}
                   inputMode={mode === "qid" ? "numeric" : "email"}
+                  minLength={mode === "qid" ? QID_LENGTH : undefined}
+                  maxLength={mode === "qid" ? QID_LENGTH : undefined}
+                  pattern={mode === "qid" ? "[0-9]{8}" : undefined}
+                  title={mode === "qid" ? "QID must be exactly 8 numeric digits" : undefined}
                   placeholder={mode === "qid" ? "e.g. 25010123" : "you@quantumuniversity.edu.in"}
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) =>
+                    setIdentifier(
+                      mode === "qid" ? sanitizeQidInput(e.target.value) : e.target.value
+                    )
+                  }
                   required
                   autoComplete={mode === "email" ? "email" : "username"}
                   aria-invalid={Boolean(activeErrorMsg) || undefined}

@@ -27,6 +27,8 @@ export default function EventsAdminPage() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     category: 'sunday_visit',
@@ -57,6 +59,7 @@ export default function EventsAdminPage() {
   }, []);
 
   const handleOpenDialog = (event?: any) => {
+    setFormError('');
     if (event) {
       setEditingId(event.id);
       setFormData({
@@ -89,6 +92,19 @@ export default function EventsAdminPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+
+    let parsedCapacity: number | null = null;
+    if (formData.max_capacity.trim() !== '') {
+      const cap = Number(formData.max_capacity.trim());
+      if (!Number.isInteger(cap) || cap <= 0) {
+        setFormError('Max Capacity must be a positive whole number or left blank for unlimited.');
+        return;
+      }
+      parsedCapacity = cap;
+    }
+
+    setSaving(true);
     const payload = {
       title: formData.title,
       category: formData.category,
@@ -97,14 +113,20 @@ export default function EventsAdminPage() {
       is_featured: formData.is_featured,
       accepting_volunteers: formData.accepting_volunteers,
       is_registration_open: formData.is_registration_open,
-      max_capacity: formData.max_capacity.trim() ? Number(formData.max_capacity) : null,
+      max_capacity: parsedCapacity,
       image_url: formData.image_url,
     };
-    if (editingId) {
-      await supabase.from('events').update(payload).eq('id', editingId);
-    } else {
-      await supabase.from('events').insert([payload]);
+
+    const { error } = editingId
+      ? await supabase.from('events').update(payload).eq('id', editingId)
+      : await supabase.from('events').insert([payload]);
+
+    setSaving(false);
+    if (error) {
+      setFormError(error.message || 'Failed to save event.');
+      return;
     }
+
     setIsDialogOpen(false);
     fetchEvents();
   };
@@ -232,12 +254,17 @@ export default function EventsAdminPage() {
                   onChange={(e) => setFormData({ ...formData, max_capacity: e.target.value })}
                 />
               </div>
+              {formError && (
+                <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                  {formError}
+                </p>
+              )}
               <div className="flex justify-end space-x-2 pt-4">
-                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>
                   Cancel
                 </Button>
-                <Button type="submit" className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white">
-                  Save
+                <Button type="submit" disabled={saving} className="bg-[#880E4F] hover:bg-[#880E4F]/90 text-white">
+                  {saving ? 'Saving...' : 'Save'}
                 </Button>
               </div>
             </form>

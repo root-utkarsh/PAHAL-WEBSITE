@@ -165,10 +165,16 @@ export function StudentDashboardClient({
 
   const refreshStudentData = async () => {
     const [
+      { data: eventsRows },
       { data: regRows },
       { data: countRows },
       { data: visitRows },
     ] = await Promise.all([
+      supabase
+        .from("events")
+        .select("*")
+        .gte("event_date", todayIST)
+        .order("event_date", { ascending: true }),
       supabase
         .from("event_registrations")
         .select("*, events(id, title, category, event_date, is_registration_open, max_capacity)")
@@ -185,11 +191,20 @@ export function StudentDashboardClient({
     if (regRows) {
       setRegistrations(regRows as StudentRegistrationWithEvent[]);
     }
+    const countsMap = new Map<string, number>();
     if (countRows && Array.isArray(countRows)) {
-      const countsMap = new Map<string, number>();
       for (const row of countRows as Array<{ event_id: string; active_count: number }>) {
         countsMap.set(row.event_id, row.active_count);
       }
+    }
+    if (eventsRows) {
+      setEvents(
+        (eventsRows as Event[]).map((ev) => ({
+          ...ev,
+          active_count: countsMap.get(ev.id) ?? 0,
+        }))
+      );
+    } else if (countRows && Array.isArray(countRows)) {
       setEvents((prev) =>
         prev.map((ev) => ({
           ...ev,
@@ -263,6 +278,7 @@ export function StudentDashboardClient({
 
       if (error) {
         setEventFeedback({ type: "err", text: error.message });
+        await refreshStudentData();
       } else {
         setEventFeedback({
           type: "ok",

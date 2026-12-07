@@ -20,6 +20,8 @@ import {
 import { AdminCertificatesPanel } from "@/components/admin/AdminCertificatesPanel";
 import {
   calculateAcademicYearLabel,
+  QID_LENGTH,
+  sanitizeQidInput,
   STUDENT_COURSES,
   STUDENT_WINGS,
 } from "@/lib/academic";
@@ -1405,14 +1407,19 @@ export function AdminStudentsClient({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="adm_qid">QID</Label>
+                <Label htmlFor="adm_qid">QID (8 digits)</Label>
                 <Input
                   id="adm_qid"
+                  inputMode="numeric"
+                  minLength={QID_LENGTH}
+                  maxLength={QID_LENGTH}
+                  pattern="[0-9]{8}"
+                  title="QID must be exactly 8 numeric digits"
                   value={editForm.qid}
                   onChange={(e) =>
                     setEditForm({
                       ...editForm,
-                      qid: e.target.value.replace(/\D/g, "").slice(0, 12),
+                      qid: sanitizeQidInput(e.target.value),
                     })
                   }
                 />

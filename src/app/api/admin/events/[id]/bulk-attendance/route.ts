@@ -28,7 +28,7 @@ export async function POST(
   const qids = extractQids(rawText);
   if (qids.length === 0) {
     return NextResponse.json(
-      { error: "No valid 6–12 digit QIDs found in input." },
+      { error: "No valid 8-digit QIDs found in input." },
       { status: 400 }
     );
   }

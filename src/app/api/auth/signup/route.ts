@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     }
     if (!isValidQid(qid)) {
       return NextResponse.json(
-        { error: "QID must be 6 to 12 numeric digits." },
+        { error: "QID must be exactly 8 numeric digits." },
         { status: 400 }
       );
     }

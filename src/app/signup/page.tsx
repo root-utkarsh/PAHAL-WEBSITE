@@ -20,6 +20,8 @@ import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import {
   calculateAcademicYearLabel,
   generateBatchOptions,
+  QID_LENGTH,
+  sanitizeQidInput,
   STUDENT_COURSES,
 } from "@/lib/academic";
 
@@ -227,16 +229,19 @@ export default function SignupPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="qid" className="text-[#880E4F] font-medium">
-                    QID (6–12 digits)
+                    QID (8 digits)
                   </Label>
                   <Input
                     id="qid"
                     required
                     inputMode="numeric"
-                    pattern="[0-9]{6,12}"
+                    minLength={QID_LENGTH}
+                    maxLength={QID_LENGTH}
+                    pattern="[0-9]{8}"
+                    title="QID must be exactly 8 numeric digits"
                     placeholder="25010123"
                     value={qid}
-                    onChange={(e) => setQid(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    onChange={(e) => setQid(sanitizeQidInput(e.target.value))}
                     className="h-10 border-stone-200 bg-white"
                   />
                 </div>

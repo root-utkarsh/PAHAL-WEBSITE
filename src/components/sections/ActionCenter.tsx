@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createClient } from '@/lib/supabase/client'
+import { isValidQid, QID_LENGTH, sanitizeQidInput } from '@/lib/academic'
 import type { Event } from '@/lib/types/database'
 
 interface ActionCenterProps {
@@ -159,8 +160,8 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
 
       if (rule.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
         errors[key] = 'Enter a valid email address.'
-      } else if (rule.type === 'qid' && !/^[0-9]{1,9}$/.test(val)) {
-        errors[key] = 'Q-ID must be 1 to 9 digits.'
+      } else if (rule.type === 'qid' && !isValidQid(val)) {
+        errors[key] = 'Q-ID must be exactly 8 digits.'
       } else if (rule.type === 'rating') {
         const num = Number(val)
         if (!Number.isInteger(num) || num < 1 || num > 5) {
@@ -410,18 +411,20 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
-                        <Label htmlFor="v-qid" className="text-primary font-medium">Q-ID</Label>
+                        <Label htmlFor="v-qid" className="text-primary font-medium">Q-ID (8 digits)</Label>
                         <Input
                           id="v-qid"
                           name="qid"
                           type="text"
                           inputMode="numeric"
-                          maxLength={9}
-                          pattern="[0-9]{1,9}"
+                          minLength={QID_LENGTH}
+                          maxLength={QID_LENGTH}
+                          pattern="[0-9]{8}"
+                          title="Q-ID must be exactly 8 numeric digits"
                           required
                           onChange={() => clearFieldError('v-qid')}
                           onInput={(e) => {
-                            e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 9);
+                            e.currentTarget.value = sanitizeQidInput(e.currentTarget.value);
                           }}
                           {...fieldErrorProps('v-qid')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
@@ -525,17 +528,19 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
-                        <Label htmlFor="r-qid" className="text-primary font-medium">Q-ID</Label>
+                        <Label htmlFor="r-qid" className="text-primary font-medium">Q-ID (8 digits)</Label>
                         <Input
                           id="r-qid"
                           name="qid"
                           type="text"
                           inputMode="numeric"
-                          maxLength={9}
-                          pattern="[0-9]{1,9}"
+                          minLength={QID_LENGTH}
+                          maxLength={QID_LENGTH}
+                          pattern="[0-9]{8}"
+                          title="Q-ID must be exactly 8 numeric digits"
                           onChange={() => clearFieldError('r-qid')}
                           onInput={(e) => {
-                            e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 9);
+                            e.currentTarget.value = sanitizeQidInput(e.currentTarget.value);
                           }}
                           {...fieldErrorProps('r-qid')}
                           className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
@@ -639,18 +644,20 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                          <Label htmlFor="ev-qid" className="text-primary font-medium">Q-ID</Label>
+                          <Label htmlFor="ev-qid" className="text-primary font-medium">Q-ID (8 digits)</Label>
                           <Input
                             id="ev-qid"
                             name="qid"
                             type="text"
                             inputMode="numeric"
-                            maxLength={9}
-                            pattern="[0-9]{1,9}"
+                            minLength={QID_LENGTH}
+                            maxLength={QID_LENGTH}
+                            pattern="[0-9]{8}"
+                            title="Q-ID must be exactly 8 numeric digits"
                             required
                             onChange={() => clearFieldError('ev-qid')}
                             onInput={(e) => {
-                              e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 9);
+                              e.currentTarget.value = sanitizeQidInput(e.currentTarget.value);
                             }}
                             {...fieldErrorProps('ev-qid')}
                             className="input-glow border-primary/20 focus-visible:ring-primary font-sans"

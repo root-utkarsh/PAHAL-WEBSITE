@@ -173,8 +173,14 @@ export function generateBatchOptions(
   return batches;
 }
 
+export const QID_LENGTH = 8;
+
 export function normalizeQid(qid: string): string {
   return qid.trim();
+}
+
+export function sanitizeQidInput(value: string): string {
+  return value.replace(/\D/g, "").slice(0, QID_LENGTH);
 }
 
 export function normalizePhone(phone: string): string {
@@ -182,7 +188,7 @@ export function normalizePhone(phone: string): string {
 }
 
 export function isValidQid(qid: string): boolean {
-  return /^[0-9]{6,12}$/.test(qid.trim());
+  return /^[0-9]{8}$/.test(qid.trim());
 }
 
 export function isValidPhone(phone: string): boolean {
