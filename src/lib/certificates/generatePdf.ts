@@ -4,7 +4,18 @@ import "regenerator-runtime/runtime.js";
 import fs from "node:fs";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
+import {
+  PDFDocument,
+  PDFFont,
+  PDFPage,
+  clip,
+  degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
+  rgb,
+} from "pdf-lib";
 import QRCode from "qrcode";
 import type { CertSnapshot } from "@/lib/types/database";
 import { getPublicSiteUrl } from "@/lib/certificates/constants";
@@ -265,6 +276,89 @@ function drawBuiltInBackground(page: PDFPage, fonts: EmbeddedFontBundle) {
   });
 }
 
+function drawStudentWatermark(
+  page: PDFPage,
+  fonts: EmbeddedFontBundle,
+  snapshot: CertSnapshot,
+  pageWidth: number,
+  pageHeight: number
+) {
+  const cleanName = snapshot.full_name.trim().toUpperCase();
+  if (!cleanName) return;
+
+  const watermarkText = snapshot.qid
+    ? `${cleanName}  •  ${snapshot.qid.trim()}`
+    : cleanName;
+
+  const runs = splitScriptRuns(watermarkText);
+  let fontSize = 13.5;
+  let textWidth = measureMixedWidth(
+    watermarkText,
+    fontSize,
+    fonts.sansBold,
+    fonts.devanagariBold
+  );
+  if (textWidth > 260) {
+    fontSize = 11.5;
+    textWidth = measureMixedWidth(
+      watermarkText,
+      fontSize,
+      fonts.sansBold,
+      fonts.devanagariBold
+    );
+  }
+
+  const angleDeg = 28;
+  const angleRad = (angleDeg * Math.PI) / 180;
+  const cosA = Math.cos(angleRad);
+  const sinA = Math.sin(angleRad);
+  const watermarkColor = rgb(0.533, 0.055, 0.31);
+
+  const stepU = Math.max(textWidth + 68, 220);
+  const stepV = 74;
+  const centerX = pageWidth / 2;
+  const centerY = pageHeight / 2;
+  const halfSpan = Math.hypot(pageWidth, pageHeight) / 2 + stepU;
+
+  // Clip tiled watermark strictly inside the inner rose border frame
+  page.pushOperators(
+    pushGraphicsState(),
+    rectangle(36, 36, pageWidth - 72, pageHeight - 82),
+    clip(),
+    endPath()
+  );
+
+  let rowIdx = 0;
+  for (let v = -halfSpan; v <= halfSpan; v += stepV) {
+    const staggerU = rowIdx % 2 === 0 ? 0 : stepU * 0.5;
+    for (let u = -halfSpan + staggerU; u <= halfSpan; u += stepU) {
+      let cursorX = centerX + u * cosA - v * sinA;
+      let cursorY = centerY + u * sinA + v * cosA;
+      for (const run of runs) {
+        const font =
+          run.isDevanagari && fonts.devanagariBold
+            ? fonts.devanagariBold
+            : fonts.sansBold;
+        page.drawText(run.text, {
+          x: cursorX,
+          y: cursorY,
+          size: fontSize,
+          font,
+          color: watermarkColor,
+          opacity: 0.06,
+          rotate: degrees(angleDeg),
+        });
+        const w = font.widthOfTextAtSize(run.text, fontSize);
+        cursorX += w * cosA;
+        cursorY += w * sinA;
+      }
+    }
+    rowIdx += 1;
+  }
+
+  page.pushOperators(popGraphicsState());
+}
+
 function getVersionedTemplatePath(version: string): string {
   if (version && version !== "v1") {
     const versioned = path.join(
@@ -332,6 +426,8 @@ export async function generateCertificatePdf(options: {
   if (!hasExternalTemplate) {
     drawBuiltInBackground(page, fonts);
   }
+
+  drawStudentWatermark(page, fonts, snapshot, width, height);
 
   drawMixedCenteredText(page, snapshot.full_name, {
     centerX,
