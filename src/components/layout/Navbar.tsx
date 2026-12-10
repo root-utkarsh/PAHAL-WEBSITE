@@ -64,17 +64,27 @@ export function Navbar() {
       <div className="container mx-auto px-4 md:px-6 flex items-center justify-between">
         <Link
           href="/"
-          aria-label="PAHAL — Home"
-          className="relative z-50 inline-flex items-center rounded-xl bg-white/85 px-2 py-1 shadow-xs border border-[#FF8DA1]/25 transition-transform hover:scale-[1.02]"
+          aria-label="PAHAL — Ek Nanha Kadam Home"
+          className="relative z-50 inline-flex items-center gap-2.5 group"
         >
-          <Image
-            src="/images/pahal-logo.png"
-            alt="PAHAL — Ek Nanha Kadam"
-            width={416}
-            height={569}
-            priority
-            className="h-10 w-auto object-contain sm:h-11"
-          />
+          <span className="inline-flex items-center rounded-xl bg-white/90 p-1 shadow-xs border border-[#FF8DA1]/25 transition-transform group-hover:scale-[1.03]">
+            <Image
+              src="/images/pahal-logo.png"
+              alt="PAHAL — Ek Nanha Kadam logo"
+              width={416}
+              height={569}
+              priority
+              className="h-9 w-auto object-contain sm:h-10"
+            />
+          </span>
+          <span className="flex flex-col leading-tight">
+            <span className="font-heading text-lg sm:text-xl font-bold tracking-tight text-[#880E4F]">
+              PAHAL
+            </span>
+            <span className="text-[10px] sm:text-xs font-semibold tracking-wider text-[#FF8DA1] uppercase">
+              Ek Nanha Kadam
+            </span>
+          </span>
         </Link>
 
         {/* Desktop Nav */}
