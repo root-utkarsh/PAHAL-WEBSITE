@@ -171,7 +171,18 @@ function TabHeader({
         size="sm"
         disabled={csvData.length === 0}
         className="border-[#880E4F]/30 text-[#880E4F] hover:bg-[#FFF0F5]"
-        onClick={() => downloadCSV(csvData, csvFilename)}
+        onClick={() => {
+          downloadCSV(csvData, csvFilename);
+          void fetch('/api/admin/submissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'log_csv_export',
+              filename: csvFilename,
+              rowCount: csvData.length,
+            }),
+          });
+        }}
       >
         <Download className="w-4 h-4 mr-2" aria-hidden="true" />
         Download CSV
@@ -235,13 +246,21 @@ export default function SubmissionsAdminPage() {
   }, [supabase]);
 
   const handleUpdateSubmissionStatus = async (id: string, newStatus: string) => {
-    await supabase.from('submissions').update({ status: newStatus }).eq('id', id);
-    fetchAll();
+    const res = await fetch('/api/admin/submissions', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ table: 'submissions', id, status: newStatus }),
+    });
+    if (res.ok) fetchAll();
   };
 
   const handleUpdateEventVolunteerStatus = async (id: string, newStatus: string) => {
-    await supabase.from('event_volunteers').update({ status: newStatus }).eq('id', id);
-    fetchAll();
+    const res = await fetch('/api/admin/submissions', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ table: 'event_volunteers', id, status: newStatus }),
+    });
+    if (res.ok) fetchAll();
   };
 
   const openDetail = (row: Record<string, unknown>) => {

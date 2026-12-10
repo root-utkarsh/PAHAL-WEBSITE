@@ -1,14 +1,31 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidQid } from "@/lib/academic";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 
-function extractQids(rawInput: string): string[] {
+function extractQids(rawInput: string): { validQids: string[]; invalidTokens: string[] } {
   const tokens = rawInput
     .split(/[\s,;|\t\r\n]+/)
     .map((t) => t.replace(/^["']|["']$/g, "").trim())
-    .filter((t) => isValidQid(t));
-  return Array.from(new Set(tokens));
+    .filter(Boolean);
+
+  const validQids: string[] = [];
+  const invalidTokens: string[] = [];
+
+  for (const token of tokens) {
+    if (isValidQid(token)) {
+      validQids.push(token);
+    } else {
+      invalidTokens.push(token);
+    }
+  }
+
+  return {
+    validQids: Array.from(new Set(validQids)),
+    invalidTokens: Array.from(new Set(invalidTokens)),
+  };
 }
 
 export async function POST(
@@ -25,7 +42,7 @@ export async function POST(
   const rawText = String(body.qidsText ?? "");
   const apply = Boolean(body.apply);
 
-  const qids = extractQids(rawText);
+  const { validQids: qids, invalidTokens } = extractQids(rawText);
   if (qids.length === 0) {
     return NextResponse.json(
       { error: "No valid 8-digit QIDs found in input." },
@@ -35,7 +52,6 @@ export async function POST(
 
   const admin = createAdminClient();
 
-  // Fetch matching profiles in chunks
   const matchedProfiles: Array<{
     id: string;
     qid: string;
@@ -74,13 +90,13 @@ export async function POST(
 
   const regByUserId = new Map<
     string,
-    { id: string; status: string; cert_status: string }
+    { id: string; status: string; attendance_status: string; cert_status: string }
   >();
   for (let i = 0; i < profileIds.length; i += 200) {
     const chunk = profileIds.slice(i, i + 200);
     const { data, error } = await admin
       .from("event_registrations")
-      .select("id, user_id, status, cert_status")
+      .select("id, user_id, status, attendance_status, cert_status")
       .eq("event_id", eventId)
       .in("user_id", chunk);
     if (error) {
@@ -91,6 +107,7 @@ export async function POST(
         regByUserId.set(r.user_id, {
           id: r.id,
           status: r.status,
+          attendance_status: r.attendance_status ?? (r.status === "attended" ? "attended" : "registered"),
           cert_status: r.cert_status,
         });
       }
@@ -130,19 +147,17 @@ export async function POST(
       });
       continue;
     }
-    if (reg.status === "attended") {
+    if (reg.attendance_status === "attended" || reg.status === "attended") {
       alreadyAttended.push({ qid, fullName: profile.full_name });
       continue;
     }
-    if (reg.status === "registered") {
-      matched.push({
-        registrationId: reg.id,
-        qid,
-        fullName: profile.full_name,
-        course: profile.course,
-        batch: profile.batch,
-      });
-    }
+    matched.push({
+      registrationId: reg.id,
+      qid,
+      fullName: profile.full_name,
+      course: profile.course,
+      batch: profile.batch,
+    });
   }
 
   let updatedCount = 0;
@@ -150,18 +165,40 @@ export async function POST(
     const idsToUpdate = matched.map((m) => m.registrationId);
     for (let i = 0; i < idsToUpdate.length; i += 200) {
       const chunk = idsToUpdate.slice(i, i + 200);
-      const { data: updatedRows, error: upErr } = await admin
-        .from("event_registrations")
-        .update({ status: "attended" })
-        .eq("event_id", eventId)
-        .eq("status", "registered")
-        .in("id", chunk)
-        .select("id");
+      const { data: updatedRows, error: upErr } = await admin.rpc(
+        "mark_attendance",
+        {
+          p_event_id: eventId,
+          p_registration_ids: chunk,
+          p_status: "attended",
+          p_marked_by: adminCtx.user.id,
+        }
+      );
       if (upErr) {
         return NextResponse.json({ error: upErr.message }, { status: 500 });
       }
-      updatedCount += updatedRows?.length ?? 0;
+      updatedCount += Array.isArray(updatedRows) ? updatedRows.length : 0;
     }
+
+    revalidatePath("/admin/students");
+    revalidatePath("/admin/analytics");
+
+    await logAudit({
+      actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+      action: "attendance.bulk_mark",
+      entityType: "event",
+      entityId: eventId,
+      summary: `Bulk marked ${updatedCount} registration(s) attended via QID upload`,
+      metadata: {
+        totalParsed: qids.length,
+        updatedCount,
+        matchedQids: matched.map((m) => m.qid),
+        unknownQids: unknown,
+        notRegisteredQids: notRegistered.map((n) => n.qid),
+        invalidTokens,
+      },
+      requestHeaders: request.headers,
+    });
   }
 
   return NextResponse.json({
@@ -170,6 +207,7 @@ export async function POST(
     alreadyAttended,
     notRegistered,
     unknown,
+    invalidTokens,
     applied: apply,
     updatedCount,
   });

@@ -1,5 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDailyCertLimit } from "@/lib/certificates/constants";
 import type { CertStatus } from "@/lib/types/database";
@@ -13,6 +15,12 @@ const ALL_CERT_STATUSES: CertStatus[] = [
   "needs_review",
   "revoked",
 ];
+
+function revalidateCertPaths() {
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/dashboard");
+}
 
 export async function GET(
   request: Request,
@@ -43,13 +51,25 @@ export async function GET(
       .from("event_registrations")
       .select("id, profiles!inner(role)", { count: "exact", head: true })
       .eq("event_id", eventId)
-      .eq("status", "attended")
+      .eq("attendance_status", "attended")
+      .neq("status", "cancelled")
       .eq("cert_status", st)
       .neq("profiles.role", "admin")
   );
 
-  const [quotaRes, ...countResults] = await Promise.all([
+  // Also count non-attended active rows whose cert_status is 'none' for admin override visibility
+  const nonAttendedCountQuery = admin
+    .from("event_registrations")
+    .select("id, profiles!inner(role)", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .neq("attendance_status", "attended")
+    .neq("status", "cancelled")
+    .eq("cert_status", "none")
+    .neq("profiles.role", "admin");
+
+  const [quotaRes, nonAttendedRes, ...countResults] = await Promise.all([
     admin.rpc("get_email_quota_status", { p_daily_limit: dailyLimit }),
+    nonAttendedCountQuery,
     ...countQueries,
   ]);
 
@@ -66,7 +86,7 @@ export async function GET(
     counts[st] = countResults[idx]?.count ?? 0;
   });
 
-  // Also include revoked rows even if attendance was touched (excluding admins)
+  // Also include queued/sent/revoked rows even if attendance was touched (excluding admins)
   const { count: totalRevoked } = await admin
     .from("event_registrations")
     .select("id, profiles!inner(role)", { count: "exact", head: true })
@@ -78,7 +98,7 @@ export async function GET(
   let listQuery = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles!inner(id, full_name, qid, course, batch, section, email, role)",
+      "id, event_id, user_id, status, attendance_status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles!inner(id, full_name, qid, course, batch, section, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
@@ -88,7 +108,7 @@ export async function GET(
   if (certFilter !== "all") {
     listQuery = listQuery.eq("cert_status", certFilter);
   } else {
-    listQuery = listQuery.or("status.eq.attended,cert_status.neq.none");
+    listQuery = listQuery.or("attendance_status.eq.attended,cert_status.neq.none");
   }
 
   const { data: rows, count: totalRows, error } = await listQuery.range(from, to);
@@ -100,6 +120,7 @@ export async function GET(
 
   return NextResponse.json({
     counts,
+    nonAttendedEligibleCount: nonAttendedRes.count ?? 0,
     quota: {
       used: quota?.used ?? 0,
       dailyLimit: quota?.daily_limit ?? dailyLimit,
@@ -124,19 +145,33 @@ export async function POST(
   }
 
   const { id: eventId } = await context.params;
-  const body = await request.json();
+  const body = (await request.json().catch(() => ({}))) as {
+    action?: unknown;
+    includeNonAttended?: unknown;
+    registrationId?: unknown;
+    resolution?: unknown;
+  };
   const action = String(body.action ?? "").trim();
 
   const admin = createAdminClient();
+  const actor = actorFromProfile(adminCtx.profile, adminCtx.user);
 
   if (action === "queue_attended") {
-    const { data: eligibleRows, error: fetchErr } = await admin
+    const includeNonAttended = Boolean(body.includeNonAttended);
+
+    let eligibleQuery = admin
       .from("event_registrations")
       .select("id, profiles!inner(role)")
       .eq("event_id", eventId)
-      .eq("status", "attended")
+      .neq("status", "cancelled")
       .eq("cert_status", "none")
       .neq("profiles.role", "admin");
+
+    if (!includeNonAttended) {
+      eligibleQuery = eligibleQuery.eq("attendance_status", "attended");
+    }
+
+    const { data: eligibleRows, error: fetchErr } = await eligibleQuery;
 
     if (fetchErr) {
       return NextResponse.json({ error: fetchErr.message }, { status: 500 });
@@ -155,7 +190,25 @@ export async function POST(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    return NextResponse.json({ ok: true, updatedCount: data?.length ?? 0 });
+    const updatedCount = data?.length ?? 0;
+
+    revalidateCertPaths();
+    await logAudit({
+      actor,
+      action: "certificate.queue",
+      entityType: "event",
+      entityId: eventId,
+      summary: `Queued ${updatedCount} registration(s) for certificate issuance${includeNonAttended ? " (override: included non-attended)" : " (attended only)"}`,
+      metadata: {
+        eventId,
+        includeNonAttended,
+        updatedCount,
+        registrationIds: eligibleIds,
+      },
+      requestHeaders: request.headers,
+    });
+
+    return NextResponse.json({ ok: true, updatedCount });
   }
 
   if (action === "retry_failed") {
@@ -188,7 +241,20 @@ export async function POST(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    return NextResponse.json({ ok: true, updatedCount: data?.length ?? 0 });
+    const updatedCount = data?.length ?? 0;
+
+    revalidateCertPaths();
+    await logAudit({
+      actor,
+      action: "certificate.retry",
+      entityType: "event",
+      entityId: eventId,
+      summary: `Re-queued ${updatedCount} failed certificate(s) for retry`,
+      metadata: { eventId, updatedCount, registrationIds: eligibleIds },
+      requestHeaders: request.headers,
+    });
+
+    return NextResponse.json({ ok: true, updatedCount });
   }
 
   if (action === "resolve_needs_review") {
@@ -204,7 +270,7 @@ export async function POST(
     if (resolution === "mark_sent") {
       const { data: existing } = await admin
         .from("event_registrations")
-        .select("id, issued_at, cert_status")
+        .select("id, issued_at, cert_status, email_status, certificate_code")
         .eq("id", registrationId)
         .eq("event_id", eventId)
         .maybeSingle();
@@ -232,6 +298,23 @@ export async function POST(
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+
+      revalidateCertPaths();
+      await logAudit({
+        actor,
+        action: "certificate.resolve",
+        entityType: "certificate",
+        entityId: registrationId,
+        summary: `Resolved needs_review certificate ${existing.certificate_code ?? registrationId} as sent`,
+        metadata: {
+          eventId,
+          resolution,
+          before: { cert_status: existing.cert_status, email_status: existing.email_status },
+          after: { cert_status: "sent", email_status: "accepted" },
+        },
+        requestHeaders: request.headers,
+      });
+
       return NextResponse.json({ ok: true });
     } else {
       const { error } = await admin
@@ -250,6 +333,23 @@ export async function POST(
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+
+      revalidateCertPaths();
+      await logAudit({
+        actor,
+        action: "certificate.retry",
+        entityType: "certificate",
+        entityId: registrationId,
+        summary: `Queued needs_review certificate ${registrationId} for resend`,
+        metadata: {
+          eventId,
+          resolution,
+          before: { cert_status: "needs_review" },
+          after: { cert_status: "pending" },
+        },
+        requestHeaders: request.headers,
+      });
+
       return NextResponse.json({ ok: true });
     }
   }
@@ -262,6 +362,13 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    const { data: existing } = await admin
+      .from("event_registrations")
+      .select("cert_status, certificate_code")
+      .eq("id", registrationId)
+      .eq("event_id", eventId)
+      .maybeSingle();
 
     const { error } = await admin
       .from("event_registrations")
@@ -276,6 +383,23 @@ export async function POST(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    revalidateCertPaths();
+    await logAudit({
+      actor,
+      action: "certificate.revoke",
+      entityType: "certificate",
+      entityId: registrationId,
+      summary: `Revoked certificate ${existing?.certificate_code ?? registrationId}`,
+      metadata: {
+        eventId,
+        certificateCode: existing?.certificate_code ?? null,
+        before: { cert_status: existing?.cert_status ?? null },
+        after: { cert_status: "revoked" },
+      },
+      requestHeaders: request.headers,
+    });
+
     return NextResponse.json({ ok: true });
   }
 

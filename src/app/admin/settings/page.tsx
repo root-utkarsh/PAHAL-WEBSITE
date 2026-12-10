@@ -39,16 +39,18 @@ export default function SettingsAdminPage() {
   const handleSave = async () => {
     setSaving(true);
     setMessage('');
-    
-    try {
-      const updates = Object.entries(settings).map(([key, value]) => ({
-        key,
-        value,
-      }));
 
-      const { error } = await supabase.from('site_config').upsert(updates);
-      
-      if (error) throw error;
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || 'Error saving settings.');
+      }
       setMessage('Settings saved successfully!');
     } catch (err) {
       console.error(err);

@@ -1,5 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
+import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isValidBatchRange,
@@ -69,7 +71,7 @@ export async function PATCH(
   const admin = createAdminClient();
   const { data: targetProfile } = await admin
     .from("profiles")
-    .select("id, role")
+    .select("id, full_name, qid, course, batch, section, phone_number, wing, role, email")
     .eq("id", id)
     .maybeSingle();
 
@@ -117,6 +119,21 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/analytics");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "student.update",
+    entityType: "profile",
+    entityId: id,
+    summary: `Updated student profile ${data.full_name ?? targetProfile.email ?? id} (QID: ${data.qid ?? "—"})`,
+    metadata: {
+      diff: buildAuditDiff(targetProfile as Record<string, unknown>, data as Record<string, unknown>),
+    },
+    requestHeaders: request.headers,
+  });
 
   return NextResponse.json({ student: data });
 }

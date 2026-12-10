@@ -1,5 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
+import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function PATCH(
@@ -39,16 +41,41 @@ export async function PATCH(
   }
 
   const admin = createAdminClient();
+  const { data: before } = await admin
+    .from("events")
+    .select("id, title, is_registration_open, max_capacity")
+    .eq("id", id)
+    .maybeSingle();
+
   const { data, error } = await admin
     .from("events")
     .update(updates)
     .eq("id", id)
-    .select("id, is_registration_open, max_capacity")
+    .select("id, title, is_registration_open, max_capacity")
     .single();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/dashboard");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "event.settings_update",
+    entityType: "event",
+    entityId: id,
+    summary: `Updated registration settings for ${data.title}`,
+    metadata: {
+      diff: buildAuditDiff(
+        before as Record<string, unknown> | null,
+        data as Record<string, unknown>
+      ),
+    },
+    requestHeaders: request.headers,
+  });
 
   return NextResponse.json({ event: data });
 }

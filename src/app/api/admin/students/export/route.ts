@@ -1,4 +1,5 @@
 import { getAdminContext } from "@/lib/auth";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { calculateAcademicYearLabel } from "@/lib/academic";
 import { buildCSV } from "@/lib/csv";
@@ -57,6 +58,16 @@ export async function GET(request: Request) {
     Onboarded: p.is_onboarded ? "Yes" : "No",
     JoinedAt: p.created_at,
   }));
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "csv.export",
+    entityType: "student_directory",
+    entityId: null,
+    summary: `Exported ${csvRows.length} student record(s) to CSV`,
+    metadata: { rowCount: csvRows.length, filters },
+    requestHeaders: request.headers,
+  });
 
   return new Response(buildCSV(csvRows), {
     status: 200,

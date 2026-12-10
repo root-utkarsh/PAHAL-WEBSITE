@@ -37,6 +37,8 @@ export type Event = {
 
 export type EventRegistrationStatus = "registered" | "attended" | "cancelled";
 
+export type AttendanceStatus = "registered" | "attended" | "absent";
+
 export type CertStatus =
   | "none"
   | "pending"
@@ -69,6 +71,9 @@ export type EventRegistration = {
   event_id: string;
   user_id: string;
   status: EventRegistrationStatus;
+  attendance_status: AttendanceStatus;
+  attended_at: string | null;
+  marked_by: string | null;
   certificate_code: string | null;
   cert_status: CertStatus;
   email_status: EmailStatus;
@@ -83,6 +88,19 @@ export type EventRegistration = {
   last_error: string | null;
   cert_snapshot: CertSnapshot | null;
   registered_at: string;
+};
+
+export type AuditLog = {
+  id: string;
+  created_at: string;
+  actor_id: string | null;
+  actor_label: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  summary: string;
+  metadata: Record<string, unknown>;
+  ip: string | null;
 };
 
 export type EmailQuotaLog = {
