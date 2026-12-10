@@ -15,6 +15,7 @@ import {
   X,
   GraduationCap,
   ScrollText,
+  BarChart3,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 const navItems = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "Students & Portal", href: "/admin/students", icon: GraduationCap },
+  { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { name: "Events", href: "/admin/events", icon: Calendar },
   { name: "Team", href: "/admin/team", icon: Users },
   { name: "Achievements", href: "/admin/achievements", icon: Award },

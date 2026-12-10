@@ -105,7 +105,8 @@ export function AdminCertificatesPanel({
     revoked: 0,
   });
   const [nonAttendedEligibleCount, setNonAttendedEligibleCount] = useState(0);
-  const [includeNonAttended, setIncludeNonAttended] = useState(false);
+  const [overrideEventId, setOverrideEventId] = useState<string | null>(null);
+  const includeNonAttended = Boolean(selectedEventId) && overrideEventId === selectedEventId;
   const [quota, setQuota] = useState({ used: 0, dailyLimit: 270, remaining: 270 });
   const [emailSendEnabled, setEmailSendEnabled] = useState(false);
   const [hasTestRecipient, setHasTestRecipient] = useState(false);
@@ -158,10 +159,6 @@ export function AdminCertificatesPanel({
     },
     [selectedEventId, page, certFilter]
   );
-
-  useEffect(() => {
-    setIncludeNonAttended(false);
-  }, [selectedEventId]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -579,7 +576,7 @@ export function AdminCertificatesPanel({
             <input
               type="checkbox"
               checked={includeNonAttended}
-              onChange={(e) => setIncludeNonAttended(e.target.checked)}
+              onChange={(e) => setOverrideEventId(e.target.checked ? selectedEventId : null)}
               disabled={isRunningBatch}
               className="mt-0.5 rounded border-amber-400 text-[#880E4F] focus:ring-[#880E4F]"
             />
