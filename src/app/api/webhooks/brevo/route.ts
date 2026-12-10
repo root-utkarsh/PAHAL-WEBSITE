@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
+import { logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { EmailStatus } from "@/lib/types/database";
 
@@ -81,7 +83,7 @@ export async function POST(request: Request) {
 
     const { data: existing } = await admin
       .from("event_registrations")
-      .select("id, email_status")
+      .select("id, email_status, certificate_code")
       .in("brevo_message_id", candidates)
       .maybeSingle();
 
@@ -104,7 +106,30 @@ export async function POST(request: Request) {
       .update({ email_status: targetStatus })
       .eq("id", existing.id);
 
-    if (!error) updated++;
+    if (!error) {
+      updated++;
+      await logAudit({
+        actor: { id: null, label: "Brevo Webhook" },
+        action:
+          targetStatus === "bounced" || targetStatus === "soft_bounce"
+            ? "certificate.email_failed"
+            : "certificate.email_sent",
+        entityType: "certificate",
+        entityId: existing.id,
+        summary: `Brevo webhook event '${rawEvent}' updated certificate ${existing.certificate_code ?? existing.id} email_status to ${targetStatus}`,
+        metadata: {
+          brevoEvent: rawEvent,
+          before: { email_status: existing.email_status },
+          after: { email_status: targetStatus },
+        },
+        requestHeaders: request.headers,
+      });
+    }
+  }
+
+  if (updated > 0) {
+    revalidatePath("/admin/analytics");
+    revalidatePath("/admin/students");
   }
 
   return NextResponse.json({ ok: true, updated });

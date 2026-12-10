@@ -106,6 +106,7 @@ export default function EventsAdminPage() {
 
     setSaving(true);
     const payload = {
+      ...(editingId ? { id: editingId } : {}),
       title: formData.title,
       category: formData.category,
       description: formData.description,
@@ -117,13 +118,16 @@ export default function EventsAdminPage() {
       image_url: formData.image_url,
     };
 
-    const { error } = editingId
-      ? await supabase.from('events').update(payload).eq('id', editingId)
-      : await supabase.from('events').insert([payload]);
+    const res = await fetch('/api/admin/events', {
+      method: editingId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
 
     setSaving(false);
-    if (error) {
-      setFormError(error.message || 'Failed to save event.');
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      setFormError(errData.error || 'Failed to save event.');
       return;
     }
 
@@ -133,8 +137,12 @@ export default function EventsAdminPage() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this event?')) {
-      await supabase.from('events').delete().eq('id', id);
-      fetchEvents();
+      const res = await fetch(`/api/admin/events?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        fetchEvents();
+      }
     }
   };
 

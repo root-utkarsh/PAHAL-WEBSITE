@@ -1,5 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
+import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function isMissingProfileIdColumnError(msg: string | undefined): boolean {
@@ -146,6 +148,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "team.create",
+    entityType: "team_member",
+    entityId: data?.id ?? null,
+    summary: `Added ${name} (${roleTitle}) to team directory`,
+    metadata: { after: data },
+    requestHeaders: request.headers,
+  });
+
   return NextResponse.json({ member: data });
 }
 
@@ -172,6 +188,11 @@ export async function PATCH(request: Request) {
   const graduationYear = Number(body.graduation_year) || new Date().getFullYear();
 
   const admin = createAdminClient();
+  const { data: before } = await admin
+    .from("team_members")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
 
   if (profileId) {
     const { data: studentProfile } = await admin
@@ -244,6 +265,25 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "team.update",
+    entityType: "team_member",
+    entityId: id,
+    summary: `Updated team member ${name} (${roleTitle})`,
+    metadata: {
+      diff: buildAuditDiff(
+        before as Record<string, unknown> | null,
+        data as Record<string, unknown>
+      ),
+    },
+    requestHeaders: request.headers,
+  });
+
   return NextResponse.json({ member: data });
 }
 
@@ -260,11 +300,31 @@ export async function DELETE(request: Request) {
   }
 
   const admin = createAdminClient();
+  const { data: before } = await admin
+    .from("team_members")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await admin.from("team_members").delete().eq("id", id);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "team.delete",
+    entityType: "team_member",
+    entityId: id,
+    summary: `Removed team member ${before?.name ?? id}`,
+    metadata: { before },
+    requestHeaders: request.headers,
+  });
 
   return NextResponse.json({ ok: true });
 }

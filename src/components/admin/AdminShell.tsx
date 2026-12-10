@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   GraduationCap,
+  ScrollText,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const navItems = [
   { name: "Team", href: "/admin/team", icon: Users },
   { name: "Achievements", href: "/admin/achievements", icon: Award },
   { name: "Submissions", href: "/admin/submissions", icon: MessageSquare },
+  { name: "Audit Log", href: "/admin/audit-log", icon: ScrollText },
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 

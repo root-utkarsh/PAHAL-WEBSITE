@@ -66,19 +66,25 @@ export default function AchievementsAdminPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingId) {
-      await supabase.from('achievements').update(formData).eq('id', editingId);
-    } else {
-      await supabase.from('achievements').insert([formData]);
+    const res = await fetch('/api/admin/achievements', {
+      method: editingId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editingId ? { id: editingId, ...formData } : formData),
+    });
+    if (res.ok) {
+      setIsDialogOpen(false);
+      fetchAchievements();
     }
-    setIsDialogOpen(false);
-    fetchAchievements();
   };
 
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this achievement?')) {
-      await supabase.from('achievements').delete().eq('id', id);
-      fetchAchievements();
+      const res = await fetch(`/api/admin/achievements?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        fetchAchievements();
+      }
     }
   };
 

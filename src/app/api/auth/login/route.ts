@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidQid, normalizeQid } from "@/lib/academic";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 import { checkRateLimit, getClientIpFromHeaders } from "@/lib/rate-limit";
 
 const GENERIC_AUTH_ERROR =
@@ -87,12 +88,32 @@ export async function POST(request: Request) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, is_onboarded")
+      .select("role, is_onboarded, full_name, email, qid")
       .eq("id", data.user.id)
       .maybeSingle();
 
     const isAdmin = profile?.role === "admin";
     const isOnboarded = Boolean(profile?.is_onboarded);
+
+    if (isAdmin) {
+      await logAudit({
+        actor: actorFromProfile(
+          {
+            id: data.user.id,
+            full_name: profile?.full_name ?? null,
+            email: profile?.email ?? data.user.email ?? null,
+            qid: profile?.qid ?? null,
+          },
+          data.user
+        ),
+        action: "admin.login",
+        entityType: "session",
+        entityId: data.user.id,
+        summary: `Admin signed in (${profile?.email ?? data.user.email ?? "admin"})`,
+        metadata: { mode },
+        requestHeaders: request.headers,
+      });
+    }
 
     let redirectTo = "/complete-profile";
     if (isAdmin) {
