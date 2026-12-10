@@ -68,18 +68,20 @@ export async function getAdminStudentAnalytics(): Promise<AdminAnalytics> {
     fetchAllRows<{
       event_id: string;
       status: string;
+      attendance_status?: string | null;
       profiles: { role: string } | null;
     }>(async (from, to) => {
       const res = await admin
         .from("event_registrations")
-        .select("event_id, status, profiles!inner(role)")
+        .select("event_id, status, attendance_status, profiles!inner(role)")
         .neq("profiles.role", "admin")
-        .in("status", ["registered", "attended"])
+        .neq("status", "cancelled")
         .range(from, to);
       return {
         data: res.data as unknown as Array<{
           event_id: string;
           status: string;
+          attendance_status?: string | null;
           profiles: { role: string } | null;
         }> | null,
         error: res.error,
@@ -129,7 +131,7 @@ export async function getAdminStudentAnalytics(): Promise<AdminAnalytics> {
 
   for (const reg of registrations) {
     regTotalByEvent.set(reg.event_id, (regTotalByEvent.get(reg.event_id) ?? 0) + 1);
-    if (reg.status === "attended") {
+    if (reg.attendance_status === "attended" || reg.status === "attended") {
       attendedByEvent.set(reg.event_id, (attendedByEvent.get(reg.event_id) ?? 0) + 1);
     }
 

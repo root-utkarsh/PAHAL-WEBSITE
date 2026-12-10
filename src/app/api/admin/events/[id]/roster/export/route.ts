@@ -1,9 +1,12 @@
 import { getAdminContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildCSV } from "@/lib/csv";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 
 type RosterExportRow = {
   status: string;
+  attendance_status: string | null;
+  attended_at: string | null;
   registered_at: string;
   profiles: {
     full_name: string | null;
@@ -47,7 +50,7 @@ export async function GET(
     let query = admin
       .from("event_registrations")
       .select(
-        "status, registered_at, profiles!inner(full_name, qid, course, batch, section, phone_number, email, role)"
+        "status, attendance_status, attended_at, registered_at, profiles!inner(full_name, qid, course, batch, section, phone_number, email, role)"
       )
       .eq("event_id", eventId)
       .neq("profiles.role", "admin")
@@ -55,9 +58,13 @@ export async function GET(
       .range(offset, offset + chunkSize - 1);
 
     if (statusFilter === "active") {
-      query = query.in("status", ["registered", "attended"]);
-    } else if (statusFilter !== "all") {
-      query = query.eq("status", statusFilter);
+      query = query.neq("status", "cancelled");
+    } else if (statusFilter === "cancelled") {
+      query = query.eq("status", "cancelled");
+    } else if (["registered", "attended", "absent"].includes(statusFilter)) {
+      query = query
+        .neq("status", "cancelled")
+        .eq("attendance_status", statusFilter);
     }
 
     const { data, error } = await query;
@@ -83,6 +90,12 @@ export async function GET(
     Phone: row.profiles?.phone_number ?? "",
     Email: row.profiles?.email ?? "",
     Status: row.status,
+    AttendanceStatus:
+      row.status === "cancelled"
+        ? "cancelled"
+        : row.attendance_status ??
+          (row.status === "attended" ? "attended" : "registered"),
+    AttendedAt: row.attended_at ?? "",
     RegisteredAt: row.registered_at,
   }));
 
@@ -90,6 +103,16 @@ export async function GET(
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: "export.roster_csv",
+    entityType: "event",
+    entityId: eventId,
+    summary: `Exported roster CSV (${csvRows.length} rows, filter=${statusFilter}) for "${eventRow?.title || eventId}"`,
+    metadata: { statusFilter, rowCount: csvRows.length },
+    requestHeaders: request.headers,
+  });
 
   return new Response(buildCSV(csvRows), {
     status: 200,

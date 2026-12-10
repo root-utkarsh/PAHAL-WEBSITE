@@ -432,6 +432,38 @@ export function StudentDashboardClient({
     );
   };
 
+  const getAttendanceBadge = (reg: StudentRegistrationWithEvent) => {
+    if (reg.status === "cancelled") {
+      return (
+        <Badge className="bg-rose-100 text-rose-800 border-rose-200">
+          Cancelled
+        </Badge>
+      );
+    }
+    const att =
+      reg.attendance_status ??
+      (reg.status === "attended" ? "attended" : "registered");
+    if (att === "attended") {
+      return (
+        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
+          Attended
+        </Badge>
+      );
+    }
+    if (att === "absent") {
+      return (
+        <Badge className="bg-slate-200 text-slate-800 border-slate-300">
+          Absent
+        </Badge>
+      );
+    }
+    return (
+      <Badge className="bg-amber-100 text-amber-800 border-amber-200">
+        Registered
+      </Badge>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#FFF0F5]">
       {/* Top Bar */}
@@ -717,7 +749,14 @@ export function StudentDashboardClient({
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {registrations.filter((r) => r.status === "attended").length} event(s) marked attended
+                {
+                  registrations.filter(
+                    (r) =>
+                      r.status !== "cancelled" &&
+                      (r.attendance_status === "attended" || r.status === "attended")
+                  ).length
+                }{" "}
+                event(s) marked attended
               </CardContent>
             </Card>
           </div>
@@ -823,7 +862,11 @@ export function StudentDashboardClient({
                             <>
                               <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 py-1.5 px-3">
                                 <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                                {reg?.status === "attended" ? "Attended" : "Already Registered"}
+                                {reg?.attendance_status === "attended" || reg?.status === "attended"
+                                  ? "Attended"
+                                  : reg?.attendance_status === "absent"
+                                    ? "Absent"
+                                    : "Already Registered"}
                               </Badge>
                               {canCancel && !isReadOnlyAdminPreview && (
                                 <Button
@@ -921,9 +964,10 @@ export function StudentDashboardClient({
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          {getStatusBadge(reg.status)}
+                          {getAttendanceBadge(reg)}
                           {!isReadOnlyAdminPreview &&
                             reg.status === "registered" &&
+                            (reg.attendance_status ?? "registered") !== "attended" &&
                             reg.events &&
                             reg.events.event_date > todayIST && (
                               <Button
@@ -970,9 +1014,12 @@ export function StudentDashboardClient({
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Date: {reg.events?.event_date}
+                            {reg.attended_at
+                              ? ` • Marked ${new Date(reg.attended_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`
+                              : ""}
                           </p>
                         </div>
-                        {getStatusBadge(reg.status)}
+                        {getAttendanceBadge(reg)}
                       </div>
                     ))
                   )}

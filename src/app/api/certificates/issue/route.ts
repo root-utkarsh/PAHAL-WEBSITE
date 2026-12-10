@@ -1,7 +1,9 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getTodayDateStringIST } from "@/lib/academic";
+import { actorFromProfile, logAudit } from "@/lib/audit";
 import {
   DEFAULT_TEMPLATE_VERSION,
   generateCertificateCode,
@@ -99,7 +101,7 @@ export async function POST(request: Request) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("id, role, full_name, email, qid")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -107,7 +109,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden: admin role required" }, { status: 403 });
   }
 
-  let body: { eventId?: unknown; limit?: unknown };
+  let body: { eventId?: unknown; limit?: unknown; includeNonAttended?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -119,6 +121,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Valid eventId UUID is required" }, { status: 400 });
   }
 
+  const includeNonAttended = Boolean(body.includeNonAttended);
   const rawLimit = Number(body.limit ?? 10);
   const limit = Number.isFinite(rawLimit)
     ? Math.min(10, Math.max(1, Math.floor(rawLimit)))
@@ -130,6 +133,7 @@ export async function POST(request: Request) {
   const siteUrl = getPublicSiteUrl(origin);
 
   const admin = createAdminClient();
+  const actor = actorFromProfile(profile, user);
 
   // Check Google Drive access before claiming any batch rows or quota
   try {
@@ -165,6 +169,7 @@ export async function POST(request: Request) {
       p_event_id: eventId,
       p_limit: limit,
       p_daily_limit: dailyLimit,
+      p_include_non_attended: includeNonAttended,
     }
   );
 
@@ -179,6 +184,8 @@ export async function POST(request: Request) {
   let needsReview = 0;
   let stoppedReason: string | null = null;
   const errors: string[] = [];
+  const emailSentIds: string[] = [];
+  const emailFailedIds: string[] = [];
 
   if (rows.length === 0) {
     const { data: quotaRows } = await admin.rpc("get_email_quota_status", {
@@ -447,6 +454,7 @@ export async function POST(request: Request) {
           needsReview++;
         } else {
           succeeded++;
+          emailSentIds.push(row.registration_id);
         }
       } else if (emailOutcome.kind === "unknown_outcome") {
         errors.push(`${code}: ${emailOutcome.message}`);
@@ -461,6 +469,7 @@ export async function POST(request: Request) {
           .eq("id", row.registration_id)
           .eq("claim_token", row.claim_token);
         needsReview++;
+        emailFailedIds.push(row.registration_id);
       } else if (
         emailOutcome.kind === "quota_or_rate_limit" ||
         emailOutcome.kind === "auth_error"
@@ -480,6 +489,7 @@ export async function POST(request: Request) {
           p_release_quota: true,
         });
         failed++;
+        emailFailedIds.push(row.registration_id);
         await releaseUntouchedRows(admin, rows, i + 1);
         stoppedReason =
           emailOutcome.kind === "auth_error"
@@ -502,6 +512,7 @@ export async function POST(request: Request) {
           p_release_quota: true,
         });
         failed++;
+        emailFailedIds.push(row.registration_id);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Processing error";
@@ -515,6 +526,7 @@ export async function POST(request: Request) {
         p_release_quota: true,
       });
       failed++;
+      emailFailedIds.push(row.registration_id);
 
       if (err instanceof DriveAuthError) {
         await releaseUntouchedRows(admin, rows, i + 1);
@@ -534,6 +546,59 @@ export async function POST(request: Request) {
     p_daily_limit: dailyLimit,
   });
   const quota = Array.isArray(quotaRows) ? quotaRows[0] : null;
+
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/dashboard");
+
+  await logAudit({
+    actor,
+    action: "certificate.bulk_issue",
+    entityType: "event",
+    entityId: eventId,
+    summary: `Issued certificate batch: ${succeeded} succeeded, ${failed} failed, ${needsReview} needs review${includeNonAttended ? " (override: non-attended included)" : ""}`,
+    metadata: {
+      eventId,
+      includeNonAttended,
+      processed,
+      succeeded,
+      failed,
+      needsReview,
+      stoppedReason,
+      testMode: !emailSendEnabled,
+      errors: errors.slice(0, 10),
+    },
+    requestHeaders: request.headers,
+  });
+
+  if (emailSentIds.length > 0) {
+    await logAudit({
+      actor,
+      action: "certificate.email_sent",
+      entityType: "event",
+      entityId: eventId,
+      summary: `Sent ${emailSentIds.length} certificate email(s) via Brevo`,
+      metadata: { eventId, registrationIds: emailSentIds, count: emailSentIds.length },
+      requestHeaders: request.headers,
+    });
+  }
+
+  if (emailFailedIds.length > 0) {
+    await logAudit({
+      actor,
+      action: "certificate.email_failed",
+      entityType: "event",
+      entityId: eventId,
+      summary: `Failed ${emailFailedIds.length} certificate email(s) or processing step(s)`,
+      metadata: {
+        eventId,
+        registrationIds: emailFailedIds,
+        count: emailFailedIds.length,
+        errors: errors.slice(0, 10),
+      },
+      requestHeaders: request.headers,
+    });
+  }
 
   return NextResponse.json({
     processed,

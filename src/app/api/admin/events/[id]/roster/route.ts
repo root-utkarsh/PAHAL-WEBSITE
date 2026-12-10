@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  computeAttendanceCounts,
+  prepareMarkAttendanceInput,
+} from "@/lib/attendance";
+import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
 
 export async function GET(
   request: Request,
@@ -26,7 +32,7 @@ export async function GET(
   let query = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, certificate_code, registered_at, profiles!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
+      "id, event_id, user_id, status, attendance_status, attended_at, marked_by, certificate_code, registered_at, profiles!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
@@ -34,20 +40,38 @@ export async function GET(
     .order("registered_at", { ascending: false });
 
   if (statusFilter === "active") {
-    query = query.in("status", ["registered", "attended"]);
-  } else if (statusFilter !== "all") {
-    query = query.eq("status", statusFilter);
+    query = query.neq("status", "cancelled");
+  } else if (statusFilter === "cancelled") {
+    query = query.eq("status", "cancelled");
+  } else if (["registered", "attended", "absent"].includes(statusFilter)) {
+    query = query
+      .neq("status", "cancelled")
+      .eq("attendance_status", statusFilter);
   }
 
-  const { data, count, error } = await query.range(from, to);
+  const allStatsQuery = admin
+    .from("event_registrations")
+    .select("status, attendance_status, profiles!inner(role)")
+    .eq("event_id", eventId)
+    .neq("profiles.role", "admin");
+
+  const [{ data, count, error }, { data: statRows }] = await Promise.all([
+    query.range(from, to),
+    allStatsQuery,
+  ]);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  const counts = computeAttendanceCounts(
+    (statRows as Array<{ status: string; attendance_status?: string | null }> | null) ?? []
+  );
+
   return NextResponse.json({
     roster: data ?? [],
     totalCount: count ?? 0,
+    counts,
     page,
     pageSize,
   });
@@ -63,44 +87,116 @@ export async function PATCH(
   }
 
   const { id: eventId } = await context.params;
-  const body = await request.json();
-  const registrationId = String(body.registrationId ?? "").trim();
-  const status = String(body.status ?? "").trim();
+  const body = (await request.json()) as {
+    registrationId?: unknown;
+    registrationIds?: unknown;
+    markAllAttended?: unknown;
+    attendanceStatus?: unknown;
+    status?: unknown;
+  };
 
-  if (!registrationId || !["registered", "attended", "cancelled"].includes(status)) {
-    return NextResponse.json(
-      { error: "Valid registrationId and status are required." },
-      { status: 400 }
-    );
-  }
+  const targetStatusRaw = String(
+    body.attendanceStatus ?? body.status ?? (body.markAllAttended ? "attended" : "")
+  ).trim();
 
   const admin = createAdminClient();
-  const { data: existingReg } = await admin
-    .from("event_registrations")
-    .select("id, profiles!inner(role)")
-    .eq("id", registrationId)
-    .eq("event_id", eventId)
-    .neq("profiles.role", "admin")
-    .maybeSingle();
+  let targetIds: string[] = [];
 
-  if (!existingReg) {
-    return NextResponse.json(
-      { error: "Student registration not found." },
-      { status: 404 }
-    );
+  if (body.markAllAttended) {
+    const { data: activeRows, error: fetchErr } = await admin
+      .from("event_registrations")
+      .select("id, profiles!inner(role)")
+      .eq("event_id", eventId)
+      .neq("status", "cancelled")
+      .neq("profiles.role", "admin");
+
+    if (fetchErr) {
+      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+    }
+    targetIds = (activeRows ?? []).map((r) => r.id);
+    if (targetIds.length === 0) {
+      return NextResponse.json({ updatedCount: 0, registrations: [] });
+    }
+  } else if (Array.isArray(body.registrationIds)) {
+    targetIds = body.registrationIds.map((id) => String(id));
+  } else if (body.registrationId) {
+    targetIds = [String(body.registrationId)];
   }
 
-  const { data, error } = await admin
+  const prepared = prepareMarkAttendanceInput({
+    eventId,
+    registrationIds: targetIds,
+    status: targetStatusRaw,
+  });
+
+  if (!prepared.ok) {
+    return NextResponse.json({ error: prepared.error }, { status: 400 });
+  }
+
+  // Snapshot before state for audit diff
+  const { data: beforeRows } = await admin
     .from("event_registrations")
-    .update({ status })
-    .eq("id", registrationId)
+    .select("id, attendance_status, attended_at, status, cert_status")
     .eq("event_id", eventId)
-    .select("id, status, cert_status")
-    .single();
+    .in("id", prepared.registrationIds);
+
+  const { data: updatedRows, error } = await admin.rpc("mark_attendance", {
+    p_event_id: prepared.eventId,
+    p_registration_ids: prepared.registrationIds,
+    p_status: prepared.status,
+    p_marked_by: adminCtx.user.id,
+  });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  return NextResponse.json({ registration: data });
+  const rows = (updatedRows as Array<Record<string, unknown>> | null) ?? [];
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/analytics");
+
+  const isBulk = Boolean(body.markAllAttended) || prepared.registrationIds.length > 1;
+  const firstBefore = beforeRows?.[0] ?? null;
+  const firstAfter = rows[0] ?? null;
+
+  await logAudit({
+    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    action: isBulk ? "attendance.bulk_mark" : "attendance.mark",
+    entityType: isBulk ? "event" : "event_registration",
+    entityId: isBulk ? eventId : prepared.registrationIds[0],
+    summary: isBulk
+      ? `Marked ${rows.length} student(s) as ${prepared.status} for event ${eventId}`
+      : `Marked registration ${prepared.registrationIds[0]} as ${prepared.status}`,
+    metadata: isBulk
+      ? {
+          event_id: eventId,
+          target_status: prepared.status,
+          updated_count: rows.length,
+          registration_ids: prepared.registrationIds.slice(0, 50),
+        }
+      : {
+          event_id: eventId,
+          ...buildAuditDiff(
+            firstBefore
+              ? {
+                  attendance_status: firstBefore.attendance_status,
+                  attended_at: firstBefore.attended_at,
+                }
+              : null,
+            firstAfter
+              ? {
+                  attendance_status: firstAfter.attendance_status,
+                  attended_at: firstAfter.attended_at,
+                }
+              : null
+          ),
+        },
+    requestHeaders: request.headers,
+  });
+
+  return NextResponse.json({
+    updatedCount: rows.length,
+    registration: rows[0] ?? null,
+    registrations: rows,
+  });
 }

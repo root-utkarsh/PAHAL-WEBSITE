@@ -40,6 +40,7 @@ type CertCounts = Record<
 type CertRow = {
   id: string;
   status: string;
+  attendance_status?: string | null;
   certificate_code: string | null;
   cert_status: keyof CertCounts;
   email_status: string;
@@ -70,6 +71,7 @@ type BulkPreview = {
   alreadyAttended: Array<{ qid: string; fullName: string | null }>;
   notRegistered: Array<{ qid: string; fullName: string | null; reason: string }>;
   unknown: string[];
+  invalidTokens?: string[];
   applied: boolean;
   updatedCount: number;
 };
@@ -102,6 +104,8 @@ export function AdminCertificatesPanel({
     needs_review: 0,
     revoked: 0,
   });
+  const [nonAttendedEligibleCount, setNonAttendedEligibleCount] = useState(0);
+  const [includeNonAttended, setIncludeNonAttended] = useState(false);
   const [quota, setQuota] = useState({ used: 0, dailyLimit: 270, remaining: 270 });
   const [emailSendEnabled, setEmailSendEnabled] = useState(false);
   const [hasTestRecipient, setHasTestRecipient] = useState(false);
@@ -141,6 +145,7 @@ export function AdminCertificatesPanel({
         if (res.ok) {
           const data = await res.json();
           if (data.counts) setCounts(data.counts);
+          setNonAttendedEligibleCount(data.nonAttendedEligibleCount ?? 0);
           if (data.quota) setQuota(data.quota);
           setEmailSendEnabled(Boolean(data.emailSendEnabled));
           setHasTestRecipient(Boolean(data.hasTestRecipient));
@@ -153,6 +158,10 @@ export function AdminCertificatesPanel({
     },
     [selectedEventId, page, certFilter]
   );
+
+  useEffect(() => {
+    setIncludeNonAttended(false);
+  }, [selectedEventId]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -233,7 +242,11 @@ export function AdminCertificatesPanel({
     const res = await fetch("/api/certificates/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ eventId: selectedEventId, limit: 10 }),
+      body: JSON.stringify({
+        eventId: selectedEventId,
+        limit: 10,
+        includeNonAttended,
+      }),
     });
     const data = await res.json();
     return { ok: res.ok, status: res.status, data };
@@ -483,6 +496,11 @@ export function AdminCertificatesPanel({
                 <Badge className="bg-rose-100 text-rose-800">
                   Unknown QID: {bulkPreview.unknown.length}
                 </Badge>
+                {(bulkPreview.invalidTokens?.length ?? 0) > 0 && (
+                  <Badge className="bg-stone-200 text-stone-800">
+                    Invalid Format: {bulkPreview.invalidTokens?.length}
+                  </Badge>
+                )}
                 {bulkPreview.applied && (
                   <Badge className="bg-[#880E4F] text-white">
                     Applied: {bulkPreview.updatedCount} marked attended
@@ -492,7 +510,14 @@ export function AdminCertificatesPanel({
 
               {bulkPreview.unknown.length > 0 && (
                 <p className="text-rose-700">
-                  <strong>Unknown QIDs:</strong> {bulkPreview.unknown.join(", ")}
+                  <strong>Unknown QIDs (not matched to any student):</strong>{" "}
+                  {bulkPreview.unknown.join(", ")}
+                </p>
+              )}
+              {(bulkPreview.invalidTokens?.length ?? 0) > 0 && (
+                <p className="text-stone-700">
+                  <strong>Invalid QID tokens (skipped, expected 8 digits):</strong>{" "}
+                  {bulkPreview.invalidTokens?.join(", ")}
                 </p>
               )}
               {bulkPreview.notRegistered.length > 0 && (
@@ -550,17 +575,45 @@ export function AdminCertificatesPanel({
             ))}
           </div>
 
+          <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-950 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeNonAttended}
+              onChange={(e) => setIncludeNonAttended(e.target.checked)}
+              disabled={isRunningBatch}
+              className="mt-0.5 rounded border-amber-400 text-[#880E4F] focus:ring-[#880E4F]"
+            />
+            <span>
+              <strong>Admin override:</strong> Include non-attended registered students (
+              {nonAttendedEligibleCount} active registration
+              {nonAttendedEligibleCount === 1 ? "" : "s"} not marked attended). By default, only{" "}
+              <code className="font-mono">attended</code> students are queued or issued.
+            </span>
+          </label>
+
           {/* Action buttons */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={isRunningBatch || counts.none === 0}
-              onClick={() => handleAdminCertAction({ action: "queue_attended" })}
+              disabled={
+                isRunningBatch ||
+                (counts.none === 0 && (!includeNonAttended || nonAttendedEligibleCount === 0))
+              }
+              onClick={() =>
+                handleAdminCertAction(
+                  { action: "queue_attended", includeNonAttended },
+                  includeNonAttended && nonAttendedEligibleCount > 0
+                    ? `Override active: queue attended (${counts.none}) PLUS non-attended (${nonAttendedEligibleCount}) students for certificates?`
+                    : undefined
+                )
+              }
               className="border-[#880E4F]/40 text-[#880E4F]"
             >
-              Queue Attended ({counts.none})
+              {includeNonAttended
+                ? `Queue Attended + Override (${counts.none + nonAttendedEligibleCount})`
+                : `Queue Attended (${counts.none})`}
             </Button>
 
             <Button

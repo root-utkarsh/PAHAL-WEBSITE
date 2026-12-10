@@ -25,7 +25,7 @@ import {
   STUDENT_COURSES,
   STUDENT_WINGS,
 } from "@/lib/academic";
-import type { Profile } from "@/lib/types/database";
+import type { AttendanceStatus, Profile } from "@/lib/types/database";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,8 @@ type RosterRow = {
   event_id: string;
   user_id: string;
   status: "registered" | "attended" | "cancelled";
+  attendance_status?: AttendanceStatus | null;
+  attended_at?: string | null;
   certificate_code: string | null;
   registered_at: string;
   profiles: {
@@ -86,6 +88,24 @@ type RosterRow = {
     phone_number: string | null;
     email: string | null;
   } | null;
+};
+
+type RosterCounts = {
+  registered: number;
+  attended: number;
+  absent: number;
+  cancelled: number;
+  activeTotal: number;
+  attendanceRate: number;
+};
+
+const EMPTY_ROSTER_COUNTS: RosterCounts = {
+  registered: 0,
+  attended: 0,
+  absent: 0,
+  cancelled: 0,
+  activeTotal: 0,
+  attendanceRate: 0,
 };
 
 type AdminVisitRow = {
@@ -128,9 +148,11 @@ export function AdminStudentsClient({
   const [rosterEvent, setRosterEvent] = useState<AdminEventSummary | null>(null);
   const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
   const [rosterTotal, setRosterTotal] = useState(0);
+  const [rosterCounts, setRosterCounts] = useState<RosterCounts>(EMPTY_ROSTER_COUNTS);
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterStatusFilter, setRosterStatusFilter] = useState("active");
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterBusyKey, setRosterBusyKey] = useState<string | null>(null);
 
   // Sunday visits state
   const [visits, setVisits] = useState<AdminVisitRow[]>([]);
@@ -253,6 +275,7 @@ export function AdminStudentsClient({
           const data = await res.json();
           setRosterRows(data.roster ?? []);
           setRosterTotal(data.totalCount ?? 0);
+          setRosterCounts(data.counts ?? EMPTY_ROSTER_COUNTS);
         }
       } finally {
         setRosterLoading(false);
@@ -320,22 +343,51 @@ export function AdminStudentsClient({
     fetchRoster(ev.id, 1, "active");
   };
 
-  const handleToggleAttendance = async (row: RosterRow) => {
+  const handleSetAttendance = async (
+    row: RosterRow,
+    nextStatus: AttendanceStatus
+  ) => {
     if (!rosterEvent) return;
-    const nextStatus = row.status === "attended" ? "registered" : "attended";
-    const res = await fetch(`/api/admin/events/${rosterEvent.id}/roster`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        registrationId: row.id,
-        status: nextStatus,
-      }),
-    });
-    if (res.ok) {
-      await Promise.all([
-        fetchRoster(rosterEvent.id, rosterPage, rosterStatusFilter),
-        refreshAnalytics(),
-      ]);
+    setRosterBusyKey(row.id);
+    try {
+      const res = await fetch(`/api/admin/events/${rosterEvent.id}/roster`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registrationId: row.id,
+          attendanceStatus: nextStatus,
+        }),
+      });
+      if (res.ok) {
+        await Promise.all([
+          fetchRoster(rosterEvent.id, rosterPage, rosterStatusFilter),
+          refreshAnalytics(),
+        ]);
+      }
+    } finally {
+      setRosterBusyKey(null);
+    }
+  };
+
+  const handleMarkAllAttended = async () => {
+    if (!rosterEvent) return;
+    setRosterBusyKey("mark-all");
+    try {
+      const res = await fetch(`/api/admin/events/${rosterEvent.id}/roster`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          markAllAttended: true,
+        }),
+      });
+      if (res.ok) {
+        await Promise.all([
+          fetchRoster(rosterEvent.id, rosterPage, rosterStatusFilter),
+          refreshAnalytics(),
+        ]);
+      }
+    } finally {
+      setRosterBusyKey(null);
     }
   };
 
@@ -1246,29 +1298,64 @@ export function AdminStudentsClient({
           </DialogHeader>
 
           <div className="space-y-4 pt-4">
-            <div className="flex gap-2">
-              {(["active", "registered", "attended", "cancelled", "all"] as const).map(
-                (st) => (
-                  <Button
-                    key={st}
-                    type="button"
-                    size="xs"
-                    variant={rosterStatusFilter === st ? "default" : "outline"}
-                    onClick={() => {
-                      setRosterStatusFilter(st);
-                      setRosterPage(1);
-                      if (rosterEvent) fetchRoster(rosterEvent.id, 1, st);
-                    }}
-                    className={
-                      rosterStatusFilter === st
-                        ? "bg-[#880E4F] text-white capitalize"
-                        : "capitalize"
-                    }
-                  >
-                    {st === "active" ? "Registered + Attended" : st}
-                  </Button>
-                )
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-amber-100 text-amber-800 border border-amber-200">
+                  Registered: {rosterCounts.registered}
+                </Badge>
+                <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Attended: {rosterCounts.attended}
+                </Badge>
+                <Badge className="bg-slate-200 text-slate-800 border border-slate-300">
+                  Absent: {rosterCounts.absent}
+                </Badge>
+                <Badge className="bg-[#880E4F]/10 text-[#880E4F] border border-[#880E4F]/20">
+                  Attendance Rate: {rosterCounts.attendanceRate}%
+                </Badge>
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                onClick={handleMarkAllAttended}
+                disabled={
+                  rosterLoading ||
+                  rosterBusyKey !== null ||
+                  rosterCounts.registered + rosterCounts.absent === 0
+                }
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {rosterBusyKey === "mark-all" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                )}
+                Mark All Attended
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                ["active", "registered", "attended", "absent", "cancelled", "all"] as const
+              ).map((st) => (
+                <Button
+                  key={st}
+                  type="button"
+                  size="xs"
+                  variant={rosterStatusFilter === st ? "default" : "outline"}
+                  onClick={() => {
+                    setRosterStatusFilter(st);
+                    setRosterPage(1);
+                    if (rosterEvent) fetchRoster(rosterEvent.id, 1, st);
+                  }}
+                  className={
+                    rosterStatusFilter === st
+                      ? "bg-[#880E4F] text-white capitalize"
+                      : "capitalize"
+                  }
+                >
+                  {st === "active" ? "Active (Non-cancelled)" : st}
+                </Button>
+              ))}
             </div>
 
             <div className="overflow-x-auto border rounded-xl">
@@ -1299,42 +1386,60 @@ export function AdminStudentsClient({
                       </td>
                     </tr>
                   ) : (
-                    rosterRows.map((row) => (
-                      <tr key={row.id} className="border-t border-stone-100">
-                        <td className="px-3 py-2.5 font-medium text-[#880E4F]">
-                          {row.profiles?.full_name || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-xs">
-                          {row.profiles?.qid || "—"}
-                        </td>
-                        <td className="px-3 py-2.5">{row.profiles?.course || "—"}</td>
-                        <td className="px-3 py-2.5">{row.profiles?.batch || "—"}</td>
-                        <td className="px-3 py-2.5">{row.profiles?.section || "—"}</td>
-                        <td className="px-3 py-2.5 font-mono text-xs">
-                          {row.profiles?.phone_number || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs">{row.profiles?.email || "—"}</td>
-                        <td className="px-3 py-2.5 text-right">
-                          {row.status === "cancelled" ? (
-                            <Badge className="bg-rose-100 text-rose-800">cancelled</Badge>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant={row.status === "attended" ? "default" : "outline"}
-                              onClick={() => handleToggleAttendance(row)}
-                              className={
-                                row.status === "attended"
-                                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                  : "border-[#880E4F]/40 text-[#880E4F]"
-                              }
-                            >
-                              {row.status === "attended" ? "Attended" : "Mark Attended"}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
+                    rosterRows.map((row) => {
+                      const currentAtt: AttendanceStatus =
+                        row.attendance_status ??
+                        (row.status === "attended" ? "attended" : "registered");
+                      const rowBusy = rosterBusyKey === row.id || rosterBusyKey === "mark-all";
+                      return (
+                        <tr key={row.id} className="border-t border-stone-100">
+                          <td className="px-3 py-2.5 font-medium text-[#880E4F]">
+                            {row.profiles?.full_name || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-xs">
+                            {row.profiles?.qid || "—"}
+                          </td>
+                          <td className="px-3 py-2.5">{row.profiles?.course || "—"}</td>
+                          <td className="px-3 py-2.5">{row.profiles?.batch || "—"}</td>
+                          <td className="px-3 py-2.5">{row.profiles?.section || "—"}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs">
+                            {row.profiles?.phone_number || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-xs">{row.profiles?.email || "—"}</td>
+                          <td className="px-3 py-2.5 text-right">
+                            {row.status === "cancelled" ? (
+                              <Badge className="bg-rose-100 text-rose-800">cancelled</Badge>
+                            ) : (
+                              <div className="inline-flex items-center rounded-lg border border-stone-200 p-0.5 bg-stone-50">
+                                {(["registered", "attended", "absent"] as const).map((opt) => {
+                                  const active = currentAtt === opt;
+                                  let activeClasses = "bg-[#880E4F] text-white";
+                                  if (opt === "attended") activeClasses = "bg-emerald-600 text-white";
+                                  if (opt === "absent") activeClasses = "bg-slate-700 text-white";
+                                  return (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() => {
+                                        if (!active) void handleSetAttendance(row, opt);
+                                      }}
+                                      className={`px-2 py-1 text-[11px] font-medium rounded-md capitalize transition-colors disabled:opacity-50 ${
+                                        active
+                                          ? activeClasses
+                                          : "text-stone-600 hover:bg-stone-200/70"
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
