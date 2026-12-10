@@ -17,21 +17,15 @@ interface ActionCenterProps {
 }
 
 const WING_TO_DEPARTMENT: Record<string, string> = {
-  shiksha: 'education',
-  education: 'education',
-  swasthya: 'health',
-  health: 'health',
-  prakriti: 'environment',
-  environment: 'environment',
-  media: 'events',
-  events: 'events',
+  media: 'media',
+  tech: 'tech',
+  logistics: 'logistics',
 }
 
 const DEPARTMENT_LABELS: Record<string, string> = {
-  education: 'Shiksha Wing — Education',
-  health: 'Swasthya Wing — Healthcare',
-  environment: 'Prakriti Wing — Environment',
-  events: 'Media, Tech & Logistics',
+  media: 'Media Wing — Creative & Storytelling',
+  tech: 'Tech Wing — Web & Digital Ops',
+  logistics: 'Logistics Wing — Operations & Coordination',
 }
 
 function FieldError({ id, fieldErrors }: { id: string; fieldErrors: Record<string, string> }) {
@@ -470,10 +464,9 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="education">Shiksha Wing — Education</SelectItem>
-                          <SelectItem value="health">Swasthya Wing — Healthcare</SelectItem>
-                          <SelectItem value="environment">Prakriti Wing — Environment</SelectItem>
-                          <SelectItem value="events">Media, Tech &amp; Logistics</SelectItem>
+                          <SelectItem value="media">Media Wing — Creative &amp; Storytelling</SelectItem>
+                          <SelectItem value="tech">Tech Wing — Web &amp; Digital Ops</SelectItem>
+                          <SelectItem value="logistics">Logistics Wing — Operations &amp; Coordination</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

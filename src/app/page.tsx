@@ -118,7 +118,7 @@ export default async function Home() {
           <AnkuranTeaser />
         </div>
 
-        {/* Find Your Wing — 4-Wing Role Matcher */}
+        {/* Find Your Wing — 3-Wing Role Matcher */}
         <FindYourWing />
 
         {/* Action Center — Tabbed Forms */}

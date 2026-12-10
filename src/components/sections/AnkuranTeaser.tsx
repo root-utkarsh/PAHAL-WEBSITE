@@ -21,10 +21,10 @@ export function AnkuranTeaser() {
               Annual Social Responsibility Festival
             </span>
             <h2 id="ankuran-teaser-heading" className="text-3xl md:text-5xl font-bold font-[family-name:var(--font-heading)] text-[#FFF0F5]">
-              Project ANKURAN
+              ANKURAN
             </h2>
             <p className="text-[#FFF0F5]/80 font-sans text-base md:text-lg">
-              Explore the festival highlight reel, live countdown to Ankuran 2027, sponsors, and event showcase on our dedicated Ankuran page.
+              Explore PAHAL&apos;s flagship annual social responsibility festival, highlight reel, live countdown to Ankuran 2027, and event showcase on our dedicated Ankuran page.
             </p>
           </div>
 

@@ -65,7 +65,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/ankuran" className="text-white/80 hover:text-white transition-colors">
-                  Project Ankuran
+                  Ankuran
                 </Link>
               </li>
               <li>

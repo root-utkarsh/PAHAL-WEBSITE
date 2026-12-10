@@ -1,60 +1,50 @@
 'use client';
 
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpen, HeartPulse, Leaf, Camera } from 'lucide-react';
+import { Camera, Code2, Truck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 export type WingOption = {
-  id: 'shiksha' | 'swasthya' | 'prakriti' | 'media';
-  department: 'education' | 'health' | 'environment' | 'events';
+  id: 'media' | 'tech' | 'logistics';
+  department: 'media' | 'tech' | 'logistics';
   title: string;
   subtitle: string;
   description: string;
   activities: string[];
-  icon: typeof BookOpen;
+  icon: typeof Camera;
 };
 
 export const WINGS: WingOption[] = [
   {
-    id: 'shiksha',
-    department: 'education',
-    title: 'Shiksha Wing',
-    subtitle: 'Education & Mentorship',
-    description:
-      'Deliver Sunday teaching visits, basic literacy, and creative learning sessions for underprivileged children.',
-    activities: ['Sunday Teaching', 'Basic Literacy', 'Creative Learning'],
-    icon: BookOpen,
-  },
-  {
-    id: 'swasthya',
-    department: 'health',
-    title: 'Swasthya Wing',
-    subtitle: 'Health & Blood Drives',
-    description:
-      'Lead blood donation drives with Shri Mahant Hospital and organize campus health and hygiene awareness.',
-    activities: ['Blood Drives', 'Shri Mahant Hospital', 'Hygiene Awareness'],
-    icon: HeartPulse,
-  },
-  {
-    id: 'prakriti',
-    department: 'environment',
-    title: 'Prakriti Wing',
-    subtitle: 'Environment & Sustainability',
-    description:
-      'Champion cleanliness campaigns, tree plantation drives, and sustainable environmental initiatives.',
-    activities: ['Cleanliness', 'Tree Plantation', 'Eco Drives'],
-    icon: Leaf,
-  },
-  {
     id: 'media',
-    department: 'events',
-    title: 'Media, Tech & Logistics',
-    subtitle: 'Creative & Event Ops',
+    department: 'media',
+    title: 'Media Wing',
+    subtitle: 'Creative & Storytelling',
     description:
-      'Power reels and photography, poster design, Shyam Ji Auditorium event ops, and web platform maintenance.',
-    activities: ['Reels & Design', 'Shyam Ji Auditorium', 'Web Ops'],
+      'Capture PAHAL moments through reels, event photography, poster design, and digital storytelling across campus.',
+    activities: ['Reels & Video', 'Photography', 'Poster Design'],
     icon: Camera,
+  },
+  {
+    id: 'tech',
+    department: 'tech',
+    title: 'Tech Wing',
+    subtitle: 'Web & Digital Ops',
+    description:
+      'Build and maintain the PAHAL web platform, volunteer registration portals, digital certificates, and technical workflows.',
+    activities: ['Web Platform', 'Digital Tools', 'Tech Support'],
+    icon: Code2,
+  },
+  {
+    id: 'logistics',
+    department: 'logistics',
+    title: 'Logistics Wing',
+    subtitle: 'Operations & Coordination',
+    description:
+      'Coordinate Shyam Ji Auditorium setups, drive supplies, transportation, and on-ground execution for every PAHAL event.',
+    activities: ['Shyam Ji Auditorium', 'Supply Drives', 'On-Ground Ops'],
+    icon: Truck,
   },
 ];
 
@@ -128,7 +118,7 @@ export function FindYourWing() {
             Find Your Wing
           </h2>
           <p className="text-lg text-[#880E4F]/75 font-sans max-w-2xl mx-auto">
-            Match your passion and skills with one of PAHAL&apos;s four operational wings and jump straight into volunteering.
+            Match your passion and skills with one of PAHAL&apos;s three specialized wings and jump straight into volunteering.
           </p>
         </motion.div>
 
@@ -137,7 +127,7 @@ export function FindYourWing() {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-60px' }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto"
         >
           {WINGS.map((wing) => {
             const Icon = wing.icon;

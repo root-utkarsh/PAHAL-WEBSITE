@@ -146,7 +146,7 @@ export function AnkuranSection({ isPage = false }: { isPage?: boolean }) {
         <motion.div 
           role="group"
           aria-label="Countdown to Ankuran 2027"
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-24 w-full max-w-4xl"
+          className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-16 w-full max-w-4xl"
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
@@ -184,30 +184,57 @@ export function AnkuranSection({ isPage = false }: { isPage?: boolean }) {
           ))}
         </motion.div>
 
-        <div role="region" aria-label="Festival sponsors" className="w-full max-w-5xl overflow-hidden mt-8 marquee-container">
-          <div className="marquee-track flex items-center">
-            <ul className="flex items-center list-none p-0 m-0">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <li 
-                  key={i} 
-                  className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
-                >
-                  Sponsor {i}
-                </li>
-              ))}
-            </ul>
-            <div aria-hidden="true" className="flex items-center">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <div 
-                  key={`clone-${i}`} 
-                  className="border border-[#FF8DA1]/20 rounded-xl px-8 py-4 mx-4 text-[#FF8DA1]/60 whitespace-nowrap min-w-[200px] flex items-center justify-center font-sans"
-                >
-                  Sponsor {i}
-                </div>
-              ))}
+        <motion.div
+          role="region"
+          aria-labelledby="about-ankuran-heading"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-4xl rounded-3xl border border-[#FF8DA1]/25 bg-white/5 backdrop-blur-sm p-8 md:p-12 text-left space-y-6"
+        >
+          <div className="space-y-2">
+            <span className="inline-block text-xs uppercase tracking-widest text-[#FF8DA1] font-semibold font-sans">
+              About The Festival
+            </span>
+            <h2
+              id="about-ankuran-heading"
+              className="text-2xl md:text-4xl font-bold font-[family-name:var(--font-heading)] text-[#FFF0F5]"
+            >
+              Flagship Annual Event of PAHAL
+            </h2>
+          </div>
+
+          <div className="space-y-4 text-[#FFF0F5]/85 font-sans text-base md:text-lg leading-relaxed">
+            <p>
+              Ankuran is the flagship annual social responsibility festival of PAHAL — Ek Nanha Kadam, held every year at Quantum University, Roorkee. True to its name meaning &ldquo;sprouting,&rdquo; Ankuran celebrates new beginnings, compassion, and youth-led change.
+            </p>
+            <p>
+              Each year, students, volunteers, faculty, and community partners come together for cultural performances, social awareness campaigns, student showcases, and community outreach — turning campus spirit into meaningful impact for society.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+            <div className="rounded-2xl border border-[#FF8DA1]/20 bg-white/5 p-4">
+              <p className="text-sm font-semibold text-[#FF8DA1] font-sans mb-1">Held Every Year</p>
+              <p className="text-xs text-[#FFF0F5]/75 font-sans leading-relaxed">
+                PAHAL&apos;s signature annual celebration uniting the entire university around social good.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#FF8DA1]/20 bg-white/5 p-4">
+              <p className="text-sm font-semibold text-[#FF8DA1] font-sans mb-1">Culture &amp; Purpose</p>
+              <p className="text-xs text-[#FFF0F5]/75 font-sans leading-relaxed">
+                Art, stage performances, and interactive showcases spotlighting real-world causes.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#FF8DA1]/20 bg-white/5 p-4">
+              <p className="text-sm font-semibold text-[#FF8DA1] font-sans mb-1">Community Impact</p>
+              <p className="text-xs text-[#FFF0F5]/75 font-sans leading-relaxed">
+                Bringing children from adopted villages, volunteers, and changemakers onto one platform.
+              </p>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   )

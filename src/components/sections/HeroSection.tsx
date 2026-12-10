@@ -3,14 +3,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Users, Calendar, Heart, Clock, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { Users, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 const STATS = [
   { label: 'Volunteers', value: '500+', icon: Users },
   { label: 'Events', value: '120+', icon: Calendar },
-  { label: 'Lives Impacted', value: '10,000+', icon: Heart },
-  { label: 'Years', value: '8+', icon: Clock },
+  { label: 'Villages Adopted', value: '5', icon: MapPin },
+  { label: 'Years', value: '13+', icon: Clock },
 ];
 
 type HeroSlide = {
