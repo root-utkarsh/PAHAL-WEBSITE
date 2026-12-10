@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
@@ -61,10 +62,19 @@ export function Navbar() {
       )}
     >
       <div className="container mx-auto px-4 md:px-6 flex items-center justify-between">
-        <Link href="/" className="relative z-50">
-          <span className="font-heading text-2xl font-bold tracking-tight text-[#880E4F]">
-            PAHAL
-          </span>
+        <Link
+          href="/"
+          aria-label="PAHAL — Home"
+          className="relative z-50 inline-flex items-center rounded-xl bg-white/85 px-2 py-1 shadow-xs border border-[#FF8DA1]/25 transition-transform hover:scale-[1.02]"
+        >
+          <Image
+            src="/images/pahal-logo.png"
+            alt="PAHAL — Ek Nanha Kadam"
+            width={416}
+            height={569}
+            priority
+            className="h-10 w-auto object-contain sm:h-11"
+          />
         </Link>
 
         {/* Desktop Nav */}
