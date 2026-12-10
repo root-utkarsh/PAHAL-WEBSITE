@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Users, Calendar, Heart, Clock, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -107,9 +108,26 @@ export function HeroSection() {
             className="flex flex-col justify-center space-y-8"
           >
             <div className="space-y-4">
-              <span className="inline-block font-semibold tracking-wider text-[#FF8DA1] uppercase text-sm">
-                PAHAL — Ek Nanha Kadam
-              </span>
+              <div className="flex items-center gap-3.5">
+                <div className="shrink-0 rounded-2xl bg-white/90 p-2 shadow-sm border border-[#FF8DA1]/30">
+                  <Image
+                    src="/images/pahal-logo.png"
+                    alt="PAHAL — Ek Nanha Kadam official logo"
+                    width={416}
+                    height={569}
+                    priority
+                    className="h-14 w-auto object-contain sm:h-16"
+                  />
+                </div>
+                <div>
+                  <span className="inline-block font-semibold tracking-wider text-[#FF8DA1] uppercase text-sm">
+                    PAHAL — Ek Nanha Kadam
+                  </span>
+                  <p className="text-xs text-muted-foreground font-[family-name:var(--font-sans)]">
+                    Social Responsibility Club • Quantum University
+                  </p>
+                </div>
+              </div>
               <h1 id="hero-heading" className="text-4xl md:text-6xl font-[family-name:var(--font-heading)] font-bold text-[#880E4F] leading-tight">
                 Empowering Communities, One Step at a Time
               </h1>
