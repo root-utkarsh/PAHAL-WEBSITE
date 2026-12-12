@@ -49,7 +49,7 @@ export async function GET(
   const countQueries = ALL_CERT_STATUSES.map((st) =>
     admin
       .from("event_registrations")
-      .select("id, profiles!inner(role)", { count: "exact", head: true })
+      .select("id, profiles!user_id!inner(role)", { count: "exact", head: true })
       .eq("event_id", eventId)
       .eq("attendance_status", "attended")
       .neq("status", "cancelled")
@@ -60,7 +60,7 @@ export async function GET(
   // Also count non-attended active rows whose cert_status is 'none' for admin override visibility
   const nonAttendedCountQuery = admin
     .from("event_registrations")
-    .select("id, profiles!inner(role)", { count: "exact", head: true })
+    .select("id, profiles!user_id!inner(role)", { count: "exact", head: true })
     .eq("event_id", eventId)
     .neq("attendance_status", "attended")
     .neq("status", "cancelled")
@@ -89,7 +89,7 @@ export async function GET(
   // Also include queued/sent/revoked rows even if attendance was touched (excluding admins)
   const { count: totalRevoked } = await admin
     .from("event_registrations")
-    .select("id, profiles!inner(role)", { count: "exact", head: true })
+    .select("id, profiles!user_id!inner(role)", { count: "exact", head: true })
     .eq("event_id", eventId)
     .eq("cert_status", "revoked")
     .neq("profiles.role", "admin");
@@ -98,7 +98,7 @@ export async function GET(
   let listQuery = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, attendance_status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles!inner(id, full_name, qid, course, batch, section, email, role)",
+      "id, event_id, user_id, status, attendance_status, certificate_code, cert_status, email_status, drive_file_id, brevo_message_id, attempt_count, issued_at, last_error, registered_at, profiles!user_id!inner(id, full_name, qid, course, batch, section, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
@@ -161,7 +161,7 @@ export async function POST(
 
     let eligibleQuery = admin
       .from("event_registrations")
-      .select("id, profiles!inner(role)")
+      .select("id, profiles!user_id!inner(role)")
       .eq("event_id", eventId)
       .neq("status", "cancelled")
       .eq("cert_status", "none")
@@ -214,7 +214,7 @@ export async function POST(
   if (action === "retry_failed") {
     const { data: eligibleRows, error: fetchErr } = await admin
       .from("event_registrations")
-      .select("id, profiles!inner(role)")
+      .select("id, profiles!user_id!inner(role)")
       .eq("event_id", eventId)
       .eq("cert_status", "failed")
       .neq("profiles.role", "admin");

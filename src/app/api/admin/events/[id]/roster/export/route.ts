@@ -50,7 +50,7 @@ export async function GET(
     let query = admin
       .from("event_registrations")
       .select(
-        "status, attendance_status, attended_at, registered_at, profiles!inner(full_name, qid, course, batch, section, phone_number, email, role)"
+        "status, attendance_status, attended_at, registered_at, profiles!user_id!inner(full_name, qid, course, batch, section, phone_number, email, role)"
       )
       .eq("event_id", eventId)
       .neq("profiles.role", "admin")

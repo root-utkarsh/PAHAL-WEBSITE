@@ -32,7 +32,7 @@ export async function GET(
   let query = admin
     .from("event_registrations")
     .select(
-      "id, event_id, user_id, status, attendance_status, attended_at, marked_by, certificate_code, registered_at, profiles!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
+      "id, event_id, user_id, status, attendance_status, attended_at, marked_by, certificate_code, registered_at, profiles!user_id!inner(id, full_name, qid, course, batch, section, phone_number, email, role)",
       { count: "exact" }
     )
     .eq("event_id", eventId)
@@ -51,7 +51,7 @@ export async function GET(
 
   const allStatsQuery = admin
     .from("event_registrations")
-    .select("status, attendance_status, profiles!inner(role)")
+    .select("status, attendance_status, profiles!user_id!inner(role)")
     .eq("event_id", eventId)
     .neq("profiles.role", "admin");
 
@@ -105,7 +105,7 @@ export async function PATCH(
   if (body.markAllAttended) {
     const { data: activeRows, error: fetchErr } = await admin
       .from("event_registrations")
-      .select("id, profiles!inner(role)")
+      .select("id, profiles!user_id!inner(role)")
       .eq("event_id", eventId)
       .neq("status", "cancelled")
       .neq("profiles.role", "admin");

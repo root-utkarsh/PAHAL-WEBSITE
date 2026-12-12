@@ -73,7 +73,7 @@ export async function getAdminStudentAnalytics(): Promise<AdminAnalytics> {
     }>(async (from, to) => {
       const res = await admin
         .from("event_registrations")
-        .select("event_id, status, attendance_status, profiles!inner(role)")
+        .select("event_id, status, attendance_status, profiles!user_id!inner(role)")
         .neq("profiles.role", "admin")
         .neq("status", "cancelled")
         .range(from, to);
