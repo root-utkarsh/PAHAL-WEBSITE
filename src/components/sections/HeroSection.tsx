@@ -24,10 +24,10 @@ type HeroSlide = {
 const HERO_SLIDES: HeroSlide[] = [
   {
     src: '/images/hero/slide-1.jpg',
-    alt: 'PAHAL volunteers teaching children during a Sunday visit',
-    caption: 'Empowering young minds every Sunday',
+    alt: 'Children studying with a PAHAL mentor',
+    caption: 'Small steps, lasting impact',
     fit: 'cover',
-    objectPosition: 'center 58%',
+    objectPosition: 'center 45%',
   },
   {
     src: '/images/hero/slide-2.jpg',
@@ -38,25 +38,13 @@ const HERO_SLIDES: HeroSlide[] = [
   },
   {
     src: '/images/hero/slide-3.jpg',
-    alt: 'Children studying with a PAHAL mentor',
-    caption: 'Small steps, lasting impact',
+    alt: 'PAHAL volunteers teaching children during a Sunday visit',
+    caption: 'Empowering young minds every Sunday',
     fit: 'cover',
-    objectPosition: 'center 45%',
+    objectPosition: 'center 58%',
   },
   {
     src: '/images/hero/slide-4.jpg',
-    alt: 'PAHAL volunteers after a rural village outreach visit',
-    caption: 'Reaching out to our adopted villages',
-    fit: 'contain',
-  },
-  {
-    src: '/images/hero/slide-5.jpg',
-    alt: 'PAHAL student volunteers gathered on the Quantum University campus',
-    caption: 'Student-led compassion at Quantum University',
-    fit: 'contain',
-  },
-  {
-    src: '/images/hero/slide-6.jpg',
     alt: 'PAHAL Ankuran annual festival group celebration',
     caption: 'Celebrating smiles at Ankuran',
     fit: 'contain',
@@ -233,14 +221,11 @@ export function HeroSection() {
               </AnimatePresence>
 
               {/* Subtle bottom gradient & caption */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-32 bg-gradient-to-t from-[#1a0510]/75 via-[#1a0510]/30 to-transparent" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-t from-[#1a0510]/75 via-[#1a0510]/30 to-transparent" />
               <div
                 aria-live={isPaused ? 'polite' : 'off'}
                 className="pointer-events-none absolute bottom-10 left-6 right-6 text-white z-10"
               >
-                <p className="text-xs uppercase tracking-wider text-[#FF8DA1] font-semibold">
-                  PAHAL Moments • {currentSlide + 1}/{HERO_SLIDES.length}
-                </p>
                 <p className="text-sm md:text-base font-medium text-white/95 truncate">
                   {activeSlide.caption}
                 </p>
