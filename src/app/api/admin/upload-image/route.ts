@@ -43,11 +43,16 @@ export async function POST(request: Request) {
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
 
-  if (!cloudName || !apiKey || !apiSecret) {
+  const missingVars = [
+    !cloudName && "CLOUDINARY_CLOUD_NAME",
+    !apiKey && "CLOUDINARY_API_KEY",
+    !apiSecret && "CLOUDINARY_API_SECRET",
+  ].filter(Boolean) as string[];
+
+  if (missingVars.length > 0) {
     return NextResponse.json(
       {
-        error:
-          "Cloudinary image upload is not configured yet (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET).",
+        error: `Cloudinary image upload is not configured yet. Missing in deployment environment: ${missingVars.join(", ")}.`,
       },
       { status: 503 }
     );

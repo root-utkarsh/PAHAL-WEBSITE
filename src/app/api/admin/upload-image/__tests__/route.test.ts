@@ -181,4 +181,22 @@ describe("POST /api/admin/upload-image", () => {
       })
     );
   });
+
+  it("returns 503 naming missing env variables when unconfigured", async () => {
+    delete process.env.CLOUDINARY_API_SECRET;
+
+    const res = await POST(
+      makeRequest({
+        folder: "events",
+        fileType: "image/jpeg",
+        fileName: "photo.jpg",
+        fileSize: 1024,
+      })
+    );
+
+    expect(res.status).toBe(503);
+    const json = await res.json();
+    expect(json.error).toContain("CLOUDINARY_API_SECRET");
+    expect(json.error).not.toContain("CLOUDINARY_CLOUD_NAME");
+  });
 });
