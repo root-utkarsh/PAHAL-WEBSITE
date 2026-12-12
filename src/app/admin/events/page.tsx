@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { CloudinaryImageUpload } from '@/components/admin/CloudinaryImageUpload';
 
 export default function EventsAdminPage() {
   const [events, setEvents] = useState<any[]>([]);
@@ -209,14 +210,12 @@ export default function EventsAdminPage() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="image">Image URL</Label>
-                <Input
-                  id="image"
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                />
-              </div>
+              <CloudinaryImageUpload
+                id="image"
+                folder="events"
+                value={formData.image_url}
+                onChange={(nextUrl) => setFormData({ ...formData, image_url: nextUrl })}
+              />
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"

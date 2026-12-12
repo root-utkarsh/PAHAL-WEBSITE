@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Calendar } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { Event } from '@/lib/types/database';
 
 interface MegaDriveCardsProps {
@@ -56,7 +57,7 @@ export function MegaDriveCards({
                     <div className="w-full p-4 md:p-6 pb-0">
                       <div className="w-full h-48 md:h-56 rounded-tl-[40px] rounded-br-[40px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-inner relative overflow-hidden flex items-center justify-center">
                         {drive.image_url ? (
-                          <img src={drive.image_url} alt={`${drive.title} community drive`} className="w-full h-full object-cover" />
+                          <img src={getOptimizedCloudinaryImageUrl(drive.image_url)} alt={`${drive.title} community drive`} className="w-full h-full object-cover" />
                         ) : (
                           <img
                             src={`https://via.placeholder.com/800x600/FFF0F5/880E4F?text=${encodeURIComponent(drive.title)}`}

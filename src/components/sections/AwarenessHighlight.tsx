@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Calendar, Megaphone } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { Event } from '@/lib/types/database';
 
 export function AwarenessHighlight({ events }: { events: Event[] }) {
@@ -48,7 +49,7 @@ export function AwarenessHighlight({ events }: { events: Event[] }) {
                   <div className="w-full h-56 md:h-full min-h-[240px] rounded-tl-[48px] rounded-br-[48px] rounded-tr-xl rounded-bl-xl bg-gray-200 relative overflow-hidden">
                     {latest.image_url ? (
                       <img
-                        src={latest.image_url}
+                        src={getOptimizedCloudinaryImageUrl(latest.image_url)}
                         alt={`${latest.title} awareness session`}
                         className="w-full h-full object-cover"
                       />

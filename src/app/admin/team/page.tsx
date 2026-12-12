@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { CloudinaryImageUpload } from '@/components/admin/CloudinaryImageUpload';
 import type { TeamMember } from '@/lib/types/database';
 
 type EligibleStudent = {
@@ -285,14 +286,12 @@ export default function TeamAdminPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="image">Image URL</Label>
-                <Input
-                  id="image"
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                />
-              </div>
+              <CloudinaryImageUpload
+                id="image"
+                folder="team"
+                value={formData.image_url}
+                onChange={(nextUrl) => setFormData({ ...formData, image_url: nextUrl })}
+              />
 
               {errorMsg && (
                 <p role="alert" className="text-sm text-red-600">

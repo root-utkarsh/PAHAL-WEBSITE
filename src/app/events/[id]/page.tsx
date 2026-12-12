@@ -5,6 +5,7 @@ import { Calendar, ArrowLeft } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Badge } from '@/components/ui/badge';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { createClient } from '@/lib/supabase/server';
 
 export const revalidate = 60;
@@ -85,7 +86,7 @@ export default async function EventDetailPage({
           <div className="w-full aspect-video rounded-tl-[60px] rounded-br-[60px] rounded-tr-2xl rounded-bl-2xl overflow-hidden bg-gray-200 shadow-xl border border-[#FF8DA1]/20">
             {event.image_url ? (
               <img
-                src={event.image_url}
+                src={getOptimizedCloudinaryImageUrl(event.image_url)}
                 alt={`${event.title} event photo`}
                 className="w-full h-full object-cover"
               />

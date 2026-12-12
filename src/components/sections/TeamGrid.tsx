@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { User } from 'lucide-react';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { TeamMember } from '@/lib/types/database';
 
 const container = {
@@ -50,7 +51,7 @@ export function TeamGrid({ teamMembers }: { teamMembers: TeamMember[] }) {
                 <CardContent className="p-6 flex flex-col items-center text-center h-full">
                   <div className="w-24 h-24 mb-4 rounded-full bg-gradient-to-br from-accent/40 to-primary/20 flex items-center justify-center text-primary overflow-hidden">
                     {member.image_url ? (
-                      <img src={member.image_url} alt={`${member.name}, ${member.role}`} className="w-full h-full object-cover" />
+                      <img src={getOptimizedCloudinaryImageUrl(member.image_url)} alt={`${member.name}, ${member.role}`} className="w-full h-full object-cover" />
                     ) : (
                       <User className="w-10 h-10" aria-hidden="true" />
                     )}

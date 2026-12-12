@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { Event } from '@/lib/types/database';
 
 export function ImpactTimeline({ events }: { events: Event[] }) {
@@ -103,7 +104,7 @@ export function ImpactTimeline({ events }: { events: Event[] }) {
                         {/* Image */}
                         <div className="w-full h-48 md:h-64 rounded-xl overflow-hidden bg-gray-200">
                           {item.image_url ? (
-                            <img src={item.image_url} alt={`${item.title} — Sunday Visit photo`} className="w-full h-full object-cover" />
+                            <img src={getOptimizedCloudinaryImageUrl(item.image_url)} alt={`${item.title} — Sunday Visit photo`} className="w-full h-full object-cover" />
                           ) : (
                             <img 
                               src={`https://via.placeholder.com/800x400/FFF0F5/880E4F?text=${encodeURIComponent(item.title)}`}

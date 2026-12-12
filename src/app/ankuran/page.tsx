@@ -6,6 +6,7 @@ import { Footer } from '@/components/layout/Footer';
 import { AnkuranSection } from '@/components/sections/AnkuranSection';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { createClient } from '@/lib/supabase/server';
 
 export const revalidate = 60;
@@ -49,7 +50,7 @@ export default async function AnkuranPage() {
                     <Card className="h-full overflow-hidden border border-[#FF8DA1]/25 bg-white rounded-3xl shadow-sm hover:shadow-lg transition-shadow">
                       {ev.image_url && (
                         <div className="h-52 w-full overflow-hidden bg-gray-100">
-                          <img src={ev.image_url} alt={`${ev.title} — Ankuran festival`} className="w-full h-full object-cover" />
+                          <img src={getOptimizedCloudinaryImageUrl(ev.image_url)} alt={`${ev.title} — Ankuran festival`} className="w-full h-full object-cover" />
                         </div>
                       )}
                       <CardContent className="p-6 space-y-4">

@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
 import { TeamMember } from '@/lib/types/database';
 
 export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
@@ -35,7 +36,7 @@ export function AlumniWall({ alumni }: { alumni: TeamMember[] }) {
                 <CardContent className="p-6 flex items-center gap-6">
                   <div className="w-16 h-16 rounded-full bg-stone-200/50 flex items-center justify-center text-stone-500 overflow-hidden">
                     {alum.image_url ? (
-                      <img src={alum.image_url} alt={`${alum.name}, ${alum.role}`} className="w-full h-full object-cover" />
+                      <img src={getOptimizedCloudinaryImageUrl(alum.image_url)} alt={`${alum.name}, ${alum.role}`} className="w-full h-full object-cover" />
                     ) : (
                       <GraduationCap className="w-8 h-8" aria-hidden="true" />
                     )}
