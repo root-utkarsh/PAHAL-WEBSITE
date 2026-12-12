@@ -363,7 +363,7 @@ export function AdminCertificatesPanel({
             <div className="space-y-1.5">
               <Label htmlFor="cert_event_select">Select Event</Label>
               <Select
-                value={selectedEventId}
+                value={selectedEventId || null}
                 onValueChange={(val) => {
                   setPage(1);
                   setBulkPreview(null);
@@ -386,7 +386,10 @@ export function AdminCertificatesPanel({
 
             {!emailSendEnabled && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-                <strong>Safe Mode (`EMAIL_SEND_ENABLED=false`):</strong> No emails will be sent to students.{" "}
+                <strong>
+                  Safe Mode (<code className="font-mono">EMAIL_SEND_ENABLED=false</code>):
+                </strong>{" "}
+                No emails will be sent to students.{" "}
                 {hasTestRecipient
                   ? "Certificates will be generated, uploaded to Drive, and sent ONLY to EMAIL_TEST_RECIPIENT without marking student rows as sent."
                   : "Dry-run mode will generate PDFs, archive on Drive, and log without sending emails."}

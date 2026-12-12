@@ -12,9 +12,14 @@ export default async function AdminStudentsPage() {
   await requireAdminOrRedirect();
 
   let initialAnalytics: AdminAnalytics;
+  let errorMessage: string | null = null;
   try {
     initialAnalytics = await getAdminStudentAnalytics();
-  } catch {
+  } catch (err) {
+    errorMessage =
+      err instanceof Error
+        ? err.message
+        : "Failed to load student and event analytics.";
     initialAnalytics = {
       today_ist: getTodayDateStringIST(),
       total_accounts: 0,
@@ -28,5 +33,10 @@ export default async function AdminStudentsPage() {
     };
   }
 
-  return <AdminStudentsClient initialAnalytics={initialAnalytics} />;
+  return (
+    <AdminStudentsClient
+      initialAnalytics={initialAnalytics}
+      errorMessage={errorMessage}
+    />
+  );
 }

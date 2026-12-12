@@ -132,10 +132,13 @@ type AdminVisitRow = {
 
 export function AdminStudentsClient({
   initialAnalytics,
+  errorMessage = null,
 }: {
   initialAnalytics: AdminAnalytics;
+  errorMessage?: string | null;
 }) {
   const [analytics, setAnalytics] = useState<AdminAnalytics>(initialAnalytics);
+  const [loadError, setLoadError] = useState<string | null>(errorMessage);
   const [activeTab, setActiveTab] = useState("events");
   const [eventsSubTab, setEventsSubTab] = useState<"upcoming" | "past">("upcoming");
   const [certEventId, setCertEventId] = useState(
@@ -189,10 +192,17 @@ export function AdminStudentsClient({
   const [editError, setEditError] = useState("");
 
   const refreshAnalytics = useCallback(async () => {
-    const res = await fetch("/api/admin/students/analytics");
-    if (res.ok) {
-      const data = await res.json();
-      if (data.analytics) setAnalytics(data.analytics);
+    try {
+      const res = await fetch("/api/admin/students/analytics");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.analytics) {
+        setAnalytics(data.analytics);
+        setLoadError(null);
+      } else {
+        setLoadError(data.error || "Failed to load student and event analytics.");
+      }
+    } catch {
+      setLoadError("Network error loading student and event analytics.");
     }
   }, []);
 
@@ -500,6 +510,22 @@ export function AdminStudentsClient({
           </p>
         </div>
       </div>
+
+      {loadError && (
+        <Card role="alert" className="border-rose-300 bg-rose-50 rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-rose-900 text-base">
+              Unable to Load Student &amp; Event Data
+            </CardTitle>
+            <CardDescription className="text-rose-800 space-y-1">
+              <span className="block">{loadError}</span>
+              <span className="block text-xs">
+                Verify that <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> is configured in your deployment environment variables and all SQL migrations in <code className="font-mono">supabase/migrations/</code> have been applied.
+              </span>
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       {/* KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
