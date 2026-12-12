@@ -17,38 +17,49 @@ type HeroSlide = {
   src: string;
   alt: string;
   caption: string;
+  fit: 'cover' | 'contain';
+  objectPosition?: string;
 };
 
 const HERO_SLIDES: HeroSlide[] = [
   {
     src: '/images/hero/slide-1.jpg',
-    alt: 'PAHAL Community Outreach',
+    alt: 'PAHAL volunteers teaching children during a Sunday visit',
     caption: 'Empowering young minds every Sunday',
+    fit: 'cover',
+    objectPosition: 'center 58%',
   },
   {
     src: '/images/hero/slide-2.jpg',
-    alt: 'PAHAL Education Drive',
+    alt: 'Young student drawing and learning in her notebook',
     caption: 'Learning beyond classrooms',
+    fit: 'cover',
+    objectPosition: 'center 40%',
   },
   {
     src: '/images/hero/slide-3.jpg',
-    alt: 'PAHAL Mega Drive',
-    caption: 'Together for a greener, healthier community',
+    alt: 'Children studying with a PAHAL mentor',
+    caption: 'Small steps, lasting impact',
+    fit: 'cover',
+    objectPosition: 'center 45%',
   },
   {
     src: '/images/hero/slide-4.jpg',
-    alt: 'PAHAL Volunteers in Action',
-    caption: 'Student-led compassion at Quantum University',
+    alt: 'PAHAL volunteers after a rural village outreach visit',
+    caption: 'Reaching out to our adopted villages',
+    fit: 'contain',
   },
   {
     src: '/images/hero/slide-5.jpg',
-    alt: 'PAHAL Ankuran Fest',
-    caption: 'Celebrating smiles at Ankuran',
+    alt: 'PAHAL student volunteers gathered on the Quantum University campus',
+    caption: 'Student-led compassion at Quantum University',
+    fit: 'contain',
   },
   {
     src: '/images/hero/slide-6.jpg',
-    alt: 'PAHAL Ek Nanha Kadam',
-    caption: 'Small steps, lasting impact',
+    alt: 'PAHAL Ankuran annual festival group celebration',
+    caption: 'Celebrating smiles at Ankuran',
+    fit: 'contain',
   },
 ];
 
@@ -161,7 +172,7 @@ export function HeroSection() {
               onMouseLeave={() => setIsPaused(false)}
               onFocusCapture={() => setIsPaused(true)}
               onBlurCapture={() => setIsPaused(false)}
-              className="group w-full max-w-md lg:max-w-none aspect-[4/5] min-h-[400px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gradient-to-br from-[#FFF0F5] via-[#FFD6E0] to-[#FF8DA1]/40 shadow-2xl relative overflow-hidden border border-[#FF8DA1]/30"
+              className="group w-full max-w-md lg:max-w-none aspect-square min-h-[340px] rounded-tl-[80px] rounded-br-[80px] rounded-tr-xl rounded-bl-xl bg-gradient-to-br from-[#FFF0F5] via-[#FFD6E0] to-[#FF8DA1]/40 shadow-2xl relative overflow-hidden border border-[#FF8DA1]/30"
             >
               <AnimatePresence mode="wait">
                 <motion.div
@@ -173,12 +184,35 @@ export function HeroSection() {
                   className="absolute inset-0 w-full h-full"
                 >
                   {!erroredSlides[currentSlide] ? (
-                    <img
-                      src={activeSlide.src}
-                      alt={activeSlide.alt}
-                      onError={() => handleImageError(currentSlide)}
-                      className="w-full h-full object-cover"
-                    />
+                    activeSlide.fit === 'contain' ? (
+                      <>
+                        <img
+                          src={activeSlide.src}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-75"
+                        />
+                        <div aria-hidden="true" className="absolute inset-0 bg-[#1a0510]/30" />
+                        <img
+                          src={activeSlide.src}
+                          alt={activeSlide.alt}
+                          onError={() => handleImageError(currentSlide)}
+                          className="relative z-[1] w-full h-full object-contain"
+                        />
+                      </>
+                    ) : (
+                      <img
+                        src={activeSlide.src}
+                        alt={activeSlide.alt}
+                        onError={() => handleImageError(currentSlide)}
+                        style={
+                          activeSlide.objectPosition
+                            ? { objectPosition: activeSlide.objectPosition }
+                            : undefined
+                        }
+                        className="w-full h-full object-cover"
+                      />
+                    )
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#880E4F] via-[#a91560] to-[#FF8DA1] text-white">
                       <div className="w-16 h-16 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center mb-4">
@@ -199,7 +233,7 @@ export function HeroSection() {
               </AnimatePresence>
 
               {/* Subtle bottom gradient & caption */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#1a0510]/70 via-[#1a0510]/25 to-transparent" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-32 bg-gradient-to-t from-[#1a0510]/75 via-[#1a0510]/30 to-transparent" />
               <div
                 aria-live={isPaused ? 'polite' : 'off'}
                 className="pointer-events-none absolute bottom-10 left-6 right-6 text-white z-10"
