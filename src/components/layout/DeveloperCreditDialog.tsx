@@ -120,7 +120,7 @@ export function DeveloperCreditDialog({
               </div>
             </div>
 
-            <p className="line-clamp-2 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+            <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
               {developer.note}
             </p>
 

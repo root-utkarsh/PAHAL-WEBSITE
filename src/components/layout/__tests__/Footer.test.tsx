@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { DEVELOPER_CONFIG, isDeveloperConfigReady } from "@/config/developer";
 
 vi.mock("next/link", () => ({
   default: ({
@@ -33,29 +34,30 @@ import { Footer } from "../Footer";
 import { DeveloperCreditDialog } from "../DeveloperCreditDialog";
 
 describe("Footer developer credit guard", () => {
-  it("never renders unresolved [[ placeholders in Footer output", () => {
+  it("never renders unresolved [[ placeholders in Footer output and shows developer credit", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).not.toContain("[[");
+    expect(html).toContain("Designed and built by");
+    expect(html).toContain(DEVELOPER_CONFIG.name);
+    expect(html).toContain("About the developer");
   });
 
-  it("renders the developer credit and dialog trigger when config placeholders are resolved", () => {
-    const html = renderToStaticMarkup(
+  it("hides credit if any [[ placeholder exists in developer config", () => {
+    expect(
+      isDeveloperConfigReady({
+        ...DEVELOPER_CONFIG,
+        name: "[[name]]",
+      })
+    ).toBe(false);
+
+    const hiddenHtml = renderToStaticMarkup(
       <DeveloperCreditDialog
         developer={{
-          name: "Utkarsh",
-          courseAndBatch: "B.Tech CSE (2024–2028)",
-          note: "Building civic and student community tools for PAHAL.",
-          linkedinUrl: "https://linkedin.com/in/example",
-          githubUrl: "https://github.com/example",
-          email: "dev@example.com",
-          photoPath: "/images/pahal-logo.png",
+          ...DEVELOPER_CONFIG,
+          linkedinUrl: "[[LinkedIn URL]]",
         }}
       />
     );
-
-    expect(html).not.toContain("[[");
-    expect(html).toContain("Designed and built by");
-    expect(html).toContain("Utkarsh");
-    expect(html).toContain("About the developer");
+    expect(hiddenHtml).toBe("");
   });
 });
