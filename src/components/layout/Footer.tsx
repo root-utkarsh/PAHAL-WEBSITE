@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Mail } from 'lucide-react';
 import { DeveloperCreditDialog } from '@/components/layout/DeveloperCreditDialog';
+import { getDeveloperImpactStats } from '@/lib/developer-impact';
 
 function InstagramIcon({ size = 20 }: { size?: number }) {
   return (
@@ -32,7 +33,9 @@ function YoutubeIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-export function Footer() {
+export async function Footer() {
+  const impact = await getDeveloperImpactStats();
+
   return (
     <footer className="bg-[#880E4F] text-white pt-16 pb-8">
       <div className="container mx-auto px-4 md:px-6">
@@ -121,7 +124,7 @@ export function Footer() {
             <Link href="/terms" className="hover:text-white">Terms of Service</Link>
           </div>
         </div>
-        <DeveloperCreditDialog />
+        <DeveloperCreditDialog impact={impact} />
       </div>
     </footer>
   );

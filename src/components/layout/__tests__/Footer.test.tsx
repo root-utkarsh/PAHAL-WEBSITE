@@ -1,7 +1,17 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVELOPER_CONFIG, isDeveloperConfigReady } from "@/config/developer";
+
+const { mockGetImpactStats } = vi.hoisted(() => ({
+  mockGetImpactStats: vi.fn(),
+}));
+
+vi.mock("server-only", () => ({}));
+
+vi.mock("@/lib/developer-impact", () => ({
+  getDeveloperImpactStats: mockGetImpactStats,
+}));
 
 vi.mock("next/link", () => ({
   default: ({
@@ -34,15 +44,35 @@ import { Footer } from "../Footer";
 import { DeveloperCreditDialog } from "../DeveloperCreditDialog";
 
 describe("Footer developer credit guard", () => {
-  it("never renders unresolved [[ placeholders in Footer output and shows developer credit", () => {
-    const html = renderToStaticMarkup(<Footer />);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetImpactStats.mockResolvedValue(null);
+  });
+
+  it("never renders unresolved [[ placeholders in Footer output", async () => {
+    const html = renderToStaticMarkup(await Footer());
     expect(html).not.toContain("[[");
     expect(html).toContain("Designed and built by");
     expect(html).toContain(DEVELOPER_CONFIG.name);
     expect(html).toContain("About the developer");
   });
 
-  it("hides credit if any [[ placeholder exists in developer config", () => {
+  it("passes live impact stats when available and omits them when null", async () => {
+    mockGetImpactStats.mockResolvedValueOnce({
+      students: 142,
+      events: 18,
+      certificates: 95,
+    });
+    const withImpactHtml = renderToStaticMarkup(await Footer());
+    expect(withImpactHtml).not.toContain("[[");
+
+    mockGetImpactStats.mockResolvedValueOnce(null);
+    const withoutImpactHtml = renderToStaticMarkup(await Footer());
+    expect(withoutImpactHtml).not.toContain("[[");
+    expect(withoutImpactHtml).not.toContain("Platform impact summary");
+  });
+
+  it("hides credit if required [[ placeholder exists in developer config", () => {
     expect(
       isDeveloperConfigReady({
         ...DEVELOPER_CONFIG,
@@ -54,10 +84,32 @@ describe("Footer developer credit guard", () => {
       <DeveloperCreditDialog
         developer={{
           ...DEVELOPER_CONFIG,
-          linkedinUrl: "[[LinkedIn URL]]",
+          name: "[[name]]",
         }}
       />
     );
     expect(hiddenHtml).toBe("");
+  });
+
+  it("hides LinkedIn when empty or placeholder while still rendering trigger without [[", () => {
+    const placeholderLinkedin = renderToStaticMarkup(
+      <DeveloperCreditDialog
+        developer={{
+          ...DEVELOPER_CONFIG,
+          linkedinUrl: "[[LinkedIn URL]]",
+        }}
+      />
+    );
+    expect(placeholderLinkedin).not.toContain("[[");
+
+    const emptyLinkedin = renderToStaticMarkup(
+      <DeveloperCreditDialog
+        developer={{
+          ...DEVELOPER_CONFIG,
+          linkedinUrl: "",
+        }}
+      />
+    );
+    expect(emptyLinkedin).not.toContain("[[");
   });
 });

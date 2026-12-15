@@ -18,17 +18,17 @@ export const DEVELOPER_TECH_STACK = [
 export const DEVELOPER_CONFIG: DeveloperConfig = {
   name: "Utkarsh Raj",
   courseAndBatch: "B.Tech in Computer Science & Engineering, Batch of 2029",
-  note: "Second-year B.Tech CSE student at Quantum University focused on GenAI and LLM engineering. I build AI-powered applications using Python, LangChain, RAG pipelines, and vector databases—alongside local-first edge LLM tools (Qwen 2.5, Rust/Tauri) and production Next.js web platforms. Passionate about taking intelligent systems from prototype to reliable deployment.",
-  linkedinUrl: "",
+  note: "I built this platform on my own, free of charge, so PAHAL can run events, track volunteers and issue verifiable certificates. I'm a second-year B.Tech CSE student who enjoys turning real problems into reliable software, and I also work on GenAI and LLM applications. Feedback or ideas? I'd love to hear them.",
+  linkedinUrl: "[[LinkedIn URL]]",
   githubUrl: "https://github.com/root-utkarsh",
   email: "utkarshoffcialmail@gmail.com",
   photoPath: "/images/developer-utkarsh.png",
 };
 
 /**
- * Returns true only once all placeholders (`[[...]]`) in DEVELOPER_CONFIG
- * have been removed and required identity fields are present.
- * Optional link fields (like linkedinUrl) may be left empty (`""`).
+ * Returns true once required developer identity fields contain no `[[` placeholders.
+ * Optional link fields (such as linkedinUrl) may be empty or contain `[[` and are
+ * omitted individually in the UI until populated.
  */
 export function isDeveloperConfigReady(
   config: DeveloperConfig = DEVELOPER_CONFIG
@@ -41,11 +41,8 @@ export function isDeveloperConfigReady(
     config.email,
     config.photoPath,
   ];
-  const allValues = [...requiredValues, config.linkedinUrl];
 
-  if (allValues.some((val) => typeof val !== "string" || val.includes("[["))) {
-    return false;
-  }
-
-  return requiredValues.every((val) => val.trim().length > 0);
+  return requiredValues.every(
+    (val) => typeof val === "string" && val.trim().length > 0 && !val.includes("[[")
+  );
 }
