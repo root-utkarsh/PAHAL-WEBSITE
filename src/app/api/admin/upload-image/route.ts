@@ -14,7 +14,7 @@ const ALLOWED_FOLDERS: Record<string, string> = {
   general: "pahal/general",
 };
 
-const UPLOAD_SIGN_RATE_LIMIT = 20;
+const UPLOAD_SIGN_RATE_LIMIT = 60;
 const UPLOAD_SIGN_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
 export async function POST(request: Request) {

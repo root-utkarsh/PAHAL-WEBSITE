@@ -35,6 +35,24 @@ export type Event = {
   created_at: string;
 };
 
+export type EventImage = {
+  id: string;
+  event_id: string;
+  url: string;
+  public_id: string;
+  width: number | null;
+  height: number | null;
+  position: number;
+  caption: string | null;
+  created_at: string;
+};
+
+export type EventWithGallerySummary = Event & {
+  extra_image_count?: number;
+  cover_width?: number | null;
+  cover_height?: number | null;
+};
+
 export type EventRegistrationStatus = "registered" | "attended" | "cancelled";
 
 export type AttendanceStatus = "registered" | "attended" | "absent";
