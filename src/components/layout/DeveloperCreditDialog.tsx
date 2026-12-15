@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { Code2, ExternalLink, Mail, Sparkles, User } from "lucide-react";
+import { Code2, ExternalLink, Mail, Sparkles, User, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -60,6 +60,7 @@ export function DeveloperCreditDialog({
   developer?: DeveloperConfig;
 }) {
   const [photoError, setPhotoError] = useState(false);
+  const [photoExpanded, setPhotoExpanded] = useState(false);
 
   if (!isDeveloperConfigReady(developer)) {
     return null;
@@ -77,7 +78,11 @@ export function DeveloperCreditDialog({
         <strong className="font-semibold text-white">{developer.name}</strong> for PAHAL
       </span>
 
-      <Dialog>
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) setPhotoExpanded(false);
+        }}
+      >
         <DialogTrigger className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white transition-colors hover:bg-[#FF8DA1] hover:text-[#880E4F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8DA1]">
           <Code2 className="h-3 w-3" aria-hidden="true" />
           About the developer
@@ -94,31 +99,70 @@ export function DeveloperCreditDialog({
           </DialogHeader>
 
           <div className="mt-4 space-y-5">
-            <div className="flex items-center gap-4">
-              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#FF8DA1]/40 bg-[#FFF0F5] text-[#880E4F] dark:border-stone-700 dark:bg-stone-900 dark:text-[#FF8DA1]">
-                {photo && !photoError ? (
+            {photoExpanded && photo && !photoError ? (
+              <div className="relative overflow-hidden rounded-2xl border border-[#FF8DA1]/30 bg-stone-100 shadow-md dark:border-stone-800 dark:bg-stone-900">
+                <button
+                  type="button"
+                  onClick={() => setPhotoExpanded(false)}
+                  aria-label="Shrink developer photo"
+                  className="block w-full cursor-zoom-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#880E4F]"
+                >
                   <Image
                     src={photo.src}
-                    alt={`${developer.name} profile photo`}
-                    width={128}
-                    height={128}
+                    alt={`${developer.name} enlarged portrait`}
+                    width={640}
+                    height={640}
                     unoptimized={photo.isCloudinary}
-                    onError={() => setPhotoError(true)}
-                    className="h-full w-full object-cover"
+                    className="aspect-square w-full object-cover"
                   />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhotoExpanded(false)}
+                  aria-label="Close enlarged photo"
+                  className="absolute right-2.5 top-2.5 rounded-full bg-black/65 p-1.5 text-white transition-colors hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8DA1]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <p className="border-t border-stone-200/70 bg-white/95 px-3 py-2 text-center text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-950/95 dark:text-stone-300">
+                  {developer.name} — click photo to shrink
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-center gap-4">
+                {photo && !photoError ? (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoExpanded(true)}
+                    aria-label="Enlarge developer photo"
+                    title="Click to enlarge"
+                    className="relative flex h-16 w-16 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-full border border-[#FF8DA1]/40 bg-[#FFF0F5] text-[#880E4F] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#880E4F] dark:border-stone-700 dark:bg-stone-900 dark:text-[#FF8DA1]"
+                  >
+                    <Image
+                      src={photo.src}
+                      alt={`${developer.name} profile photo`}
+                      width={128}
+                      height={128}
+                      unoptimized={photo.isCloudinary}
+                      onError={() => setPhotoError(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
                 ) : (
-                  <User className="h-7 w-7" aria-hidden="true" />
+                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#FF8DA1]/40 bg-[#FFF0F5] text-[#880E4F] dark:border-stone-700 dark:bg-stone-900 dark:text-[#FF8DA1]">
+                    <User className="h-7 w-7" aria-hidden="true" />
+                  </div>
                 )}
+                <div className="min-w-0">
+                  <p className="truncate font-[family-name:var(--font-heading)] text-lg font-bold text-[#880E4F] dark:text-stone-100">
+                    {developer.name}
+                  </p>
+                  <p className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                    {developer.courseAndBatch}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="truncate font-[family-name:var(--font-heading)] text-lg font-bold text-[#880E4F] dark:text-stone-100">
-                  {developer.name}
-                </p>
-                <p className="text-xs font-medium text-stone-600 dark:text-stone-400">
-                  {developer.courseAndBatch}
-                </p>
-              </div>
-            </div>
+            )}
 
             <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
               {developer.note}
