@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Mail } from 'lucide-react';
+import { DeveloperCreditDialog } from '@/components/layout/DeveloperCreditDialog';
 
 function InstagramIcon({ size = 20 }: { size?: number }) {
   return (
@@ -120,6 +121,7 @@ export function Footer() {
             <Link href="/terms" className="hover:text-white">Terms of Service</Link>
           </div>
         </div>
+        <DeveloperCreditDialog />
       </div>
     </footer>
   );
