@@ -5,8 +5,10 @@ import { Calendar, ArrowLeft } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Badge } from '@/components/ui/badge';
-import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
+import { EventGallery } from '@/components/events/EventGallery';
+import { EventPhoto } from '@/components/shared/EventPhoto';
 import { createClient } from '@/lib/supabase/server';
+import type { EventImage } from '@/lib/types/database';
 
 export const revalidate = 60;
 
@@ -41,15 +43,24 @@ export default async function EventDetailPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const { data: event } = await supabase
-    .from('events')
-    .select('*')
-    .eq('id', id)
-    .single();
+  const [{ data: event }, { data: galleryData }] = await Promise.all([
+    supabase.from('events').select('*').eq('id', id).single(),
+    supabase
+      .from('event_images')
+      .select('*')
+      .eq('event_id', id)
+      .order('position', { ascending: true })
+      .order('created_at', { ascending: true }),
+  ]);
 
   if (!event) {
     notFound();
   }
+
+  const galleryImages = (galleryData as EventImage[] | null) ?? [];
+  const coverMatch = event.image_url
+    ? galleryImages.find((img) => img.url.trim() === event.image_url.trim())
+    : undefined;
 
   return (
     <>
@@ -83,20 +94,17 @@ export default async function EventDetailPage({
             </h1>
           </header>
 
-          <div className="w-full aspect-video rounded-tl-[60px] rounded-br-[60px] rounded-tr-2xl rounded-bl-2xl overflow-hidden bg-gray-200 shadow-xl border border-[#FF8DA1]/20">
-            {event.image_url ? (
-              <img
-                src={getOptimizedCloudinaryImageUrl(event.image_url)}
-                alt={`${event.title} event photo`}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <img
-                src={`https://via.placeholder.com/1200x675/FFF0F5/880E4F?text=${encodeURIComponent(event.title)}`}
-                alt={event.title}
-                className="w-full h-full object-cover"
-              />
-            )}
+          <div className="w-full rounded-tl-[60px] rounded-br-[60px] rounded-tr-2xl rounded-bl-2xl overflow-hidden shadow-xl border border-[#FF8DA1]/20">
+            <EventPhoto
+              src={event.image_url}
+              alt={`${event.title} event photo`}
+              title={event.title}
+              width={coverMatch?.width}
+              height={coverMatch?.height}
+              layout="dynamic"
+              priority
+              sizes="(max-width: 768px) 100vw, 896px"
+            />
           </div>
 
           <div className="bg-white rounded-3xl p-6 md:p-10 shadow-sm border border-[#FF8DA1]/20 space-y-6">
@@ -121,6 +129,8 @@ export default async function EventDetailPage({
               </div>
             )}
           </div>
+
+          <EventGallery eventTitle={event.title} images={galleryImages} />
         </article>
       </main>
 

@@ -5,10 +5,11 @@ import { motion } from 'motion/react';
 import { Calendar, Megaphone } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
-import { Event } from '@/lib/types/database';
+import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
+import { EventPhoto } from '@/components/shared/EventPhoto';
+import type { EventWithGallerySummary } from '@/lib/types/database';
 
-export function AwarenessHighlight({ events }: { events: Event[] }) {
+export function AwarenessHighlight({ events }: { events: EventWithGallerySummary[] }) {
   const latest = events?.[0] ?? null;
 
   return (
@@ -46,20 +47,20 @@ export function AwarenessHighlight({ events }: { events: Event[] }) {
             <Card className="overflow-hidden border border-[#FF8DA1]/25 shadow-lg rounded-[2rem] bg-white">
               <article className="grid md:grid-cols-2 items-stretch">
                 <div className="p-4 md:p-6">
-                  <div className="w-full h-56 md:h-full min-h-[240px] rounded-tl-[48px] rounded-br-[48px] rounded-tr-xl rounded-bl-xl bg-gray-200 relative overflow-hidden">
-                    {latest.image_url ? (
-                      <img
-                        src={getOptimizedCloudinaryImageUrl(latest.image_url)}
-                        alt={`${latest.title} awareness session`}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <img
-                        src={`https://via.placeholder.com/800x600/FFF0F5/880E4F?text=${encodeURIComponent(latest.title)}`}
-                        alt={`${latest.title} awareness session`}
-                        className="w-full h-full object-cover bg-gray-200"
-                      />
-                    )}
+                  <div className="w-full h-56 md:h-full min-h-[240px] rounded-tl-[48px] rounded-br-[48px] rounded-tr-xl rounded-bl-xl bg-[#FFF0F5] relative overflow-hidden">
+                    <EventPhoto
+                      src={latest.image_url}
+                      alt={`${latest.title} awareness session`}
+                      title={latest.title}
+                      width={latest.cover_width}
+                      height={latest.cover_height}
+                      layout="fill"
+                      sizes="(max-width: 768px) 100vw, 480px"
+                    />
+                    <ExtraPhotosBadge
+                      count={latest.extra_image_count}
+                      className="absolute bottom-3 right-3"
+                    />
                   </div>
                 </div>
 

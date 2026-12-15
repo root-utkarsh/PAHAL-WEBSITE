@@ -10,7 +10,9 @@ import { ActionCenter } from "@/components/sections/ActionCenter";
 import { TeamGrid } from "@/components/sections/TeamGrid";
 import { AlumniWall } from "@/components/sections/AlumniWall";
 import { Achievements } from "@/components/sections/Achievements";
+import { attachEventGallerySummaries, type EventImageSummaryRow } from "@/lib/event-gallery";
 import { createClient } from "@/lib/supabase/server";
+import type { Event } from "@/lib/types/database";
 
 export const revalidate = 60; // Revalidate the page every 60 seconds
 
@@ -38,17 +40,27 @@ export default async function Home() {
     .select("*")
     .order("year", { ascending: false });
 
-  // Fetch events (ordered newest first)
-  const { data: events } = await supabase
-    .from("events")
-    .select("*")
-    .order("event_date", { ascending: false });
+  // Fetch events (ordered newest first) + gallery summaries
+  const [{ data: events }, { data: galleryRows }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("*")
+      .order("event_date", { ascending: false }),
+    supabase
+      .from("event_images")
+      .select("event_id, url, width, height")
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
+  ]);
 
-  const allEvents = events || [];
+  const allEvents = attachEventGallerySummaries(
+    (events as Event[] | null) ?? [],
+    (galleryRows as EventImageSummaryRow[] | null) ?? []
+  );
 
   // Categorize events cleanly across the 4 pillars
   const sundayVisits = allEvents.filter(
-    (e) => e.category === "sunday_visit" || e.category === "Sunday Visit"
+    (e) => e.category === "sunday_visit" || String(e.category) === "Sunday Visit"
   );
   const bloodDonations = allEvents.filter(
     (e) =>

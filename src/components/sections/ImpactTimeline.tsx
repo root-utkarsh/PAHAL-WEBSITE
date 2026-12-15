@@ -5,10 +5,11 @@ import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
-import { Event } from '@/lib/types/database';
+import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
+import { EventPhoto } from '@/components/shared/EventPhoto';
+import type { EventWithGallerySummary } from '@/lib/types/database';
 
-export function ImpactTimeline({ events }: { events: Event[] }) {
+export function ImpactTimeline({ events }: { events: EventWithGallerySummary[] }) {
   return (
     <section aria-labelledby="sunday-visits-heading" className="w-full py-12 md:py-16 bg-background flex flex-col items-center justify-center overflow-hidden">
       <div className="w-full px-4 md:px-8 md:max-w-2xl lg:max-w-4xl mx-auto flex flex-col items-center text-center mb-10">
@@ -67,9 +68,15 @@ export function ImpactTimeline({ events }: { events: Event[] }) {
                         )}>
                           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#FFF0F5]/50 to-white opacity-80" />
                           <div className={cn("relative z-10 flex flex-col gap-3", isEven ? "md:items-end" : "md:items-start")}>
-                            <Badge variant="outline" className="text-[#880E4F] border-[#FF8DA1] bg-[#FFF0F5] w-fit">
-                              <time dateTime={item.event_date}>{item.event_date}</time>
-                            </Badge>
+                            <div className={cn("flex items-center gap-2 flex-wrap", isEven ? "md:justify-end" : "md:justify-start")}>
+                              <Badge variant="outline" className="text-[#880E4F] border-[#FF8DA1] bg-[#FFF0F5] w-fit">
+                                <time dateTime={item.event_date}>{item.event_date}</time>
+                              </Badge>
+                              <ExtraPhotosBadge
+                                count={item.extra_image_count}
+                                className="bg-[#880E4F] text-white"
+                              />
+                            </div>
                             <h3 className="text-xl md:text-2xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)]">
                               {item.title}
                             </h3>
@@ -102,16 +109,20 @@ export function ImpactTimeline({ events }: { events: Event[] }) {
                       
                       <div className="p-6 space-y-6">
                         {/* Image */}
-                        <div className="w-full h-48 md:h-64 rounded-xl overflow-hidden bg-gray-200">
-                          {item.image_url ? (
-                            <img src={getOptimizedCloudinaryImageUrl(item.image_url)} alt={`${item.title} — Sunday Visit photo`} className="w-full h-full object-cover" />
-                          ) : (
-                            <img 
-                              src={`https://via.placeholder.com/800x400/FFF0F5/880E4F?text=${encodeURIComponent(item.title)}`}
-                              alt={`${item.title} — Sunday Visit`}
-                              className="w-full h-full object-cover bg-gray-200"
-                            />
-                          )}
+                        <div className="relative w-full h-48 md:h-64 rounded-xl overflow-hidden bg-[#FFF0F5]">
+                          <EventPhoto
+                            src={item.image_url}
+                            alt={`${item.title} — Sunday Visit photo`}
+                            title={item.title}
+                            width={item.cover_width}
+                            height={item.cover_height}
+                            layout="fill"
+                            sizes="(max-width: 768px) 100vw, 576px"
+                          />
+                          <ExtraPhotosBadge
+                            count={item.extra_image_count}
+                            className="absolute bottom-3 right-3"
+                          />
                         </div>
                         
                         {/* Detailed Content inside scrollable area */}

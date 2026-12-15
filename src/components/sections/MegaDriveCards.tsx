@@ -5,11 +5,12 @@ import { motion } from 'motion/react';
 import { Calendar } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { getOptimizedCloudinaryImageUrl } from '@/lib/cloudinary';
-import { Event } from '@/lib/types/database';
+import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
+import { EventPhoto } from '@/components/shared/EventPhoto';
+import type { EventWithGallerySummary } from '@/lib/types/database';
 
 interface MegaDriveCardsProps {
-  events: Event[];
+  events: EventWithGallerySummary[];
   title?: string;
   subtitle?: string;
   headingId?: string;
@@ -55,17 +56,21 @@ export function MegaDriveCards({
                 <Card className="overflow-hidden border-none shadow-lg hover:shadow-2xl transition-shadow duration-300 rounded-[2rem] bg-white h-full flex flex-col">
                   <article className="flex flex-col h-full">
                     <div className="w-full p-4 md:p-6 pb-0">
-                      <div className="w-full h-48 md:h-56 rounded-tl-[40px] rounded-br-[40px] rounded-tr-xl rounded-bl-xl bg-gray-200 shadow-inner relative overflow-hidden flex items-center justify-center">
-                        {drive.image_url ? (
-                          <img src={getOptimizedCloudinaryImageUrl(drive.image_url)} alt={`${drive.title} community drive`} className="w-full h-full object-cover" />
-                        ) : (
-                          <img
-                            src={`https://via.placeholder.com/800x600/FFF0F5/880E4F?text=${encodeURIComponent(drive.title)}`}
-                            alt={`${drive.title} community drive`}
-                            className="w-full h-full object-cover bg-gray-200"
-                          />
-                        )}
-                        <div aria-hidden="true" className="absolute inset-0 bg-black/5 mix-blend-overlay"></div>
+                      <div className="w-full h-48 md:h-56 rounded-tl-[40px] rounded-br-[40px] rounded-tr-xl rounded-bl-xl bg-[#FFF0F5] shadow-inner relative overflow-hidden">
+                        <EventPhoto
+                          src={drive.image_url}
+                          alt={`${drive.title} community drive`}
+                          title={drive.title}
+                          width={drive.cover_width}
+                          height={drive.cover_height}
+                          layout="fill"
+                          sizes="(max-width: 768px) 100vw, 560px"
+                        />
+                        <ExtraPhotosBadge
+                          count={drive.extra_image_count}
+                          className="absolute bottom-3 right-3"
+                        />
+                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/5 mix-blend-overlay"></div>
                       </div>
                     </div>
 
