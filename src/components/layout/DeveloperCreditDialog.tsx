@@ -243,6 +243,8 @@ export function DeveloperCreditDialog({
                 {cleanEmail && (
                   <a
                     href={`mailto:${cleanEmail}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex max-w-full items-center gap-1.5 break-all rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:border-[#880E4F]/50 hover:text-[#880E4F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#880E4F] dark:border-stone-700 dark:text-stone-200 dark:hover:border-[#FF8DA1]/50 dark:hover:text-[#FF8DA1]"
                   >
                     <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -255,6 +257,8 @@ export function DeveloperCreditDialog({
                 <div>
                   <a
                     href={`mailto:${cleanEmail}?subject=${encodeURIComponent("PAHAL Website — Issue or Feature Suggestion")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#880E4F] underline underline-offset-4 transition-colors hover:text-[#6D0B3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#880E4F] dark:text-[#FF8DA1] dark:hover:text-[#FFB8C6]"
                   >
                     <MessageSquareWarning className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
