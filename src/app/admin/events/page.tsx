@@ -22,9 +22,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { CloudinaryImageUpload } from '@/components/admin/CloudinaryImageUpload';
+import { EventGalleryManager } from '@/components/admin/EventGalleryManager';
+import type { Event } from '@/lib/types/database';
 
 export default function EventsAdminPage() {
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,23 +52,36 @@ export default function EventsAdminPage() {
       .from('events')
       .select('*')
       .order('event_date', { ascending: false });
-      
-    if (data) setEvents(data);
+
+    if (data) setEvents(data as Event[]);
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('events')
+        .select('*')
+        .order('event_date', { ascending: false });
+      if (!cancelled) {
+        if (data) setEvents(data as Event[]);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
-  const handleOpenDialog = (event?: any) => {
+  const handleOpenDialog = (event?: Event) => {
     setFormError('');
     if (event) {
       setEditingId(event.id);
       setFormData({
         title: event.title,
         category: event.category,
-        description: event.description,
+        description: event.description || '',
         event_date: event.event_date.split('T')[0],
         is_featured: event.is_featured,
         accepting_volunteers: event.accepting_volunteers !== false,
@@ -216,6 +231,24 @@ export default function EventsAdminPage() {
                 value={formData.image_url}
                 onChange={(nextUrl) => setFormData({ ...formData, image_url: nextUrl })}
               />
+              {editingId ? (
+                <EventGalleryManager
+                  eventId={editingId}
+                  coverUrl={formData.image_url}
+                  onCoverChange={(nextUrl) => {
+                    setFormData((prev) => ({ ...prev, image_url: nextUrl }));
+                    setEvents((prev) =>
+                      prev.map((ev) =>
+                        ev.id === editingId ? { ...ev, image_url: nextUrl } : ev
+                      )
+                    );
+                  }}
+                />
+              ) : (
+                <p className="rounded-lg border border-dashed border-[#FF8DA1]/40 bg-[#FFF0F5]/40 px-3 py-2.5 text-xs text-[#880E4F]/80">
+                  Save the event first to add a gallery.
+                </p>
+              )}
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"

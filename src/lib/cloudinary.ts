@@ -127,3 +127,33 @@ export function getOptimizedCloudinaryImageUrl(
     return trimmed;
   }
 }
+
+export const MAX_EVENT_GALLERY_PHOTOS = 12;
+
+/**
+ * Ensures an uploaded gallery URL is hosted on HTTPS res.cloudinary.com
+ * under the configured CLOUDINARY_CLOUD_NAME account.
+ */
+export function isAllowedCloudinaryImageUrl(
+  rawUrl: unknown,
+  cloudName: string | undefined
+): boolean {
+  if (typeof rawUrl !== "string" || !cloudName) return false;
+  const trimmed = rawUrl.trim();
+  const cleanCloud = cloudName.trim();
+  if (!trimmed || !cleanCloud) return false;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") {
+      return false;
+    }
+    const expectedPrefix = `/${cleanCloud}/`;
+    return (
+      parsed.pathname.startsWith(expectedPrefix) &&
+      parsed.pathname.includes("/image/upload/")
+    );
+  } catch {
+    return false;
+  }
+}

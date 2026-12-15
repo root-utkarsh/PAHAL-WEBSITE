@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidateEventGalleryPaths } from "@/lib/event-revalidation";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
 import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
@@ -30,12 +30,8 @@ function sanitizeEventPayload(body: Record<string, unknown>) {
   };
 }
 
-function revalidateEventPaths() {
-  revalidatePath("/admin/events");
-  revalidatePath("/admin/students");
-  revalidatePath("/admin/analytics");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+function revalidateEventPaths(eventId?: string) {
+  revalidateEventGalleryPaths(eventId);
 }
 
 export async function POST(request: Request) {
@@ -143,7 +139,7 @@ export async function PATCH(request: Request) {
     Object.keys(diff.after).length === 1 &&
     diff.after.is_featured !== undefined;
 
-  revalidateEventPaths();
+  revalidateEventPaths(id);
   await logAudit({
     actor: actorFromProfile(adminCtx.profile, adminCtx.user),
     action: featuredChangedOnly ? "event.featured_toggle" : "event.update",
@@ -198,7 +194,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  revalidateEventPaths();
+  revalidateEventPaths(id);
   await logAudit({
     actor: actorFromProfile(adminCtx.profile, adminCtx.user),
     action: "event.delete",
