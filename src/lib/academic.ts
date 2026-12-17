@@ -1,3 +1,5 @@
+import { isValidIndianMobile } from "@/lib/phone";
+
 export const ACADEMIC_YEAR_CONFIG = {
   /** Month (1-12) when a new academic year begins (default: July = 7). */
   startMonth: 7,
@@ -184,7 +186,8 @@ export function sanitizeQidInput(value: string): string {
 }
 
 export function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, "").slice(-10);
+  const res = isValidIndianMobile(phone);
+  return res.valid ? res.normalized : phone.trim();
 }
 
 export function isValidQid(qid: string): boolean {
@@ -192,7 +195,7 @@ export function isValidQid(qid: string): boolean {
 }
 
 export function isValidPhone(phone: string): boolean {
-  return /^[0-9]{10}$/.test(phone.trim());
+  return isValidIndianMobile(phone).valid;
 }
 
 export function isValidBatchRange(batch: string): boolean {
