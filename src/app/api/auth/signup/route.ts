@@ -3,12 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isValidBatchRange,
-  isValidPhone,
   isValidQid,
-  normalizePhone,
   normalizeQid,
   STUDENT_COURSES,
 } from "@/lib/academic";
+import { isValidIndianMobile } from "@/lib/phone";
 import { checkRateLimit, getClientIpFromHeaders } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
@@ -30,7 +29,7 @@ export async function POST(request: Request) {
     const course = String(body.course ?? "").trim();
     const batch = String(body.batch ?? "").trim();
     const section = String(body.section ?? "").trim();
-    const phoneNumber = normalizePhone(String(body.phone_number ?? ""));
+    const phoneCheck = isValidIndianMobile(String(body.phone_number ?? ""));
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
 
@@ -64,9 +63,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!isValidPhone(phoneNumber)) {
+    if (!phoneCheck.valid) {
       return NextResponse.json(
-        { error: "Phone number must be exactly 10 digits." },
+        { error: phoneCheck.error },
         { status: 400 }
       );
     }
@@ -123,7 +122,7 @@ export async function POST(request: Request) {
           course,
           batch,
           section,
-          phone_number: phoneNumber,
+          phone_number: phoneCheck.normalized,
           wing: "General",
         },
       },

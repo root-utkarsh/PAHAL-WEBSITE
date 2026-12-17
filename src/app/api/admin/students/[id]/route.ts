@@ -5,11 +5,10 @@ import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isValidBatchRange,
-  isValidPhone,
   isValidQid,
-  normalizePhone,
   normalizeQid,
 } from "@/lib/academic";
+import { isValidIndianMobile } from "@/lib/phone";
 
 export async function PATCH(
   request: Request,
@@ -37,8 +36,18 @@ export async function PATCH(
     body.section !== undefined ? String(body.section ?? "").trim() || null : undefined;
   const phoneRaw =
     body.phone_number !== undefined ? String(body.phone_number ?? "").trim() : undefined;
-  const phoneNumber =
-    phoneRaw !== undefined ? (phoneRaw ? normalizePhone(phoneRaw) : null) : undefined;
+  let phoneNumber: string | null | undefined = undefined;
+  if (phoneRaw !== undefined) {
+    if (!phoneRaw) {
+      phoneNumber = null;
+    } else {
+      const phoneCheck = isValidIndianMobile(phoneRaw);
+      if (!phoneCheck.valid) {
+        return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+      }
+      phoneNumber = phoneCheck.normalized;
+    }
+  }
   const wing =
     body.wing !== undefined ? String(body.wing ?? "").trim() || "General" : undefined;
   const role = body.role !== undefined ? String(body.role).trim() : undefined;
@@ -46,12 +55,6 @@ export async function PATCH(
   if (qid && !isValidQid(qid)) {
     return NextResponse.json(
       { error: "QID must be exactly 8 numeric digits." },
-      { status: 400 }
-    );
-  }
-  if (phoneNumber && !isValidPhone(phoneNumber)) {
-    return NextResponse.json(
-      { error: "Phone number must be 10 digits." },
       { status: 400 }
     );
   }
