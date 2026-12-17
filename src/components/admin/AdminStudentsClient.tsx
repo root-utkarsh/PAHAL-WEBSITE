@@ -25,6 +25,7 @@ import {
   STUDENT_COURSES,
   STUDENT_WINGS,
 } from "@/lib/academic";
+import { isValidIndianMobile, PHONE_PLACEHOLDER } from "@/lib/phone";
 import type { AttendanceStatus, Profile } from "@/lib/types/database";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -190,6 +191,7 @@ export function AdminStudentsClient({
   });
   const [savingStudent, setSavingStudent] = useState(false);
   const [editError, setEditError] = useState("");
+  const [admPhoneError, setAdmPhoneError] = useState("");
 
   const refreshAnalytics = useCallback(async () => {
     try {
@@ -423,6 +425,7 @@ export function AdminStudentsClient({
   const openEditStudent = (student: Profile) => {
     setEditingStudent(student);
     setEditError("");
+    setAdmPhoneError("");
     setEditForm({
       full_name: student.full_name || "",
       qid: student.qid || "",
@@ -438,13 +441,28 @@ export function AdminStudentsClient({
   const handleSaveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudent) return;
-    setSavingStudent(true);
     setEditError("");
+
+    const trimmedPhone = editForm.phone_number.trim();
+    let normalizedPhone = "";
+    if (trimmedPhone) {
+      const check = isValidIndianMobile(trimmedPhone);
+      if (!check.valid) {
+        setAdmPhoneError(check.error);
+        return;
+      }
+      normalizedPhone = check.normalized;
+    }
+    setAdmPhoneError("");
+    setSavingStudent(true);
     try {
       const res = await fetch(`/api/admin/students/${editingStudent.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({
+          ...editForm,
+          phone_number: normalizedPhone,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1560,14 +1578,35 @@ export function AdminStudentsClient({
                 <Label htmlFor="adm_phone">Phone Number</Label>
                 <Input
                   id="adm_phone"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
+                  placeholder={PHONE_PLACEHOLDER}
                   value={editForm.phone_number}
-                  onChange={(e) =>
+                  aria-invalid={Boolean(admPhoneError) || undefined}
+                  aria-describedby={admPhoneError ? "adm_phone-error" : undefined}
+                  onChange={(e) => {
                     setEditForm({
                       ...editForm,
-                      phone_number: e.target.value.replace(/\D/g, "").slice(0, 10),
-                    })
-                  }
+                      phone_number: e.target.value,
+                    });
+                    if (admPhoneError) setAdmPhoneError("");
+                  }}
+                  onBlur={() => {
+                    const trimmed = editForm.phone_number.trim();
+                    if (!trimmed) {
+                      setAdmPhoneError("");
+                      return;
+                    }
+                    const check = isValidIndianMobile(trimmed);
+                    setAdmPhoneError(check.valid ? "" : check.error);
+                  }}
                 />
+                {admPhoneError && (
+                  <p id="adm_phone-error" role="alert" className="text-xs text-red-600">
+                    {admPhoneError}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">

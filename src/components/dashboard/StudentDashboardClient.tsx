@@ -26,10 +26,9 @@ import { createClient } from "@/lib/supabase/client";
 import {
   calculateAcademicYearLabel,
   getTodayDateStringIST,
-  isValidPhone,
-  normalizePhone,
   STUDENT_WINGS,
 } from "@/lib/academic";
+import { isValidIndianMobile, PHONE_PLACEHOLDER } from "@/lib/phone";
 import type {
   Event,
   EventRegistration,
@@ -102,6 +101,7 @@ export function StudentDashboardClient({
   // Profile edit state (ONLY phone_number, section, wing)
   const [isEditingCard, setIsEditingCard] = useState(false);
   const [editPhone, setEditPhone] = useState(profile.phone_number || "");
+  const [editPhoneError, setEditPhoneError] = useState("");
   const [editSection, setEditSection] = useState(profile.section || "");
   const [editWing, setEditWing] = useState(profile.wing || "General");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -221,14 +221,16 @@ export function StudentDashboardClient({
     e.preventDefault();
     if (isReadOnlyAdminPreview) return;
     setProfileMsg(null);
-    const cleanedPhone = normalizePhone(editPhone);
+    const phoneCheck = isValidIndianMobile(editPhone);
     const cleanedSection = editSection.trim();
     const cleanedWing = editWing.trim() || "General";
 
-    if (!isValidPhone(cleanedPhone)) {
-      setProfileMsg({ type: "err", text: "Phone number must be 10 digits." });
+    if (!phoneCheck.valid) {
+      setEditPhoneError(phoneCheck.error);
+      setProfileMsg({ type: "err", text: phoneCheck.error });
       return;
     }
+    setEditPhoneError("");
     if (!cleanedSection) {
       setProfileMsg({ type: "err", text: "Section cannot be empty." });
       return;
@@ -236,21 +238,25 @@ export function StudentDashboardClient({
 
     setSavingProfile(true);
     try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .update({
-          phone_number: cleanedPhone,
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone_number: phoneCheck.normalized,
           section: cleanedSection,
           wing: cleanedWing,
-        })
-        .eq("id", profile.id)
-        .select("*")
-        .single();
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        profile?: Profile;
+        error?: string;
+      };
 
-      if (error) {
-        setProfileMsg({ type: "err", text: error.message });
-      } else if (data) {
-        setProfile(data as Profile);
+      if (!res.ok || !data.profile) {
+        setProfileMsg({ type: "err", text: data.error || "Failed to save changes." });
+      } else {
+        setProfile(data.profile);
+        setEditPhone(data.profile.phone_number || phoneCheck.normalized);
         setIsEditingCard(false);
         setProfileMsg({ type: "ok", text: "ID Card details updated." });
       }
@@ -569,6 +575,7 @@ export function StudentDashboardClient({
                       variant="outline"
                       onClick={() => {
                         setEditPhone(profile.phone_number || "");
+                        setEditPhoneError("");
                         setEditSection(profile.section || "");
                         setEditWing(profile.wing || "General");
                         setProfileMsg(null);
@@ -650,15 +657,30 @@ export function StudentDashboardClient({
                       </Label>
                       <Input
                         id="edit_phone"
+                        type="tel"
+                        inputMode="tel"
                         required
-                        inputMode="numeric"
-                        pattern="[0-9]{10}"
+                        maxLength={20}
+                        placeholder={PHONE_PLACEHOLDER}
                         value={editPhone}
-                        onChange={(e) =>
-                          setEditPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
-                        }
+                        aria-invalid={Boolean(editPhoneError) || undefined}
+                        aria-describedby={editPhoneError ? "edit_phone-error" : undefined}
+                        onChange={(e) => {
+                          setEditPhone(e.target.value);
+                          if (editPhoneError) setEditPhoneError("");
+                        }}
+                        onBlur={() => {
+                          if (!editPhone.trim()) return;
+                          const check = isValidIndianMobile(editPhone);
+                          setEditPhoneError(check.valid ? "" : check.error);
+                        }}
                         className="h-9 bg-white border-stone-200"
                       />
+                      {editPhoneError && (
+                        <p id="edit_phone-error" role="alert" className="text-xs text-red-600">
+                          {editPhoneError}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="edit_section" className="text-xs">

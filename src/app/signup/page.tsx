@@ -24,6 +24,7 @@ import {
   sanitizeQidInput,
   STUDENT_COURSES,
 } from "@/lib/academic";
+import { isValidIndianMobile, PHONE_PLACEHOLDER } from "@/lib/phone";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -33,6 +34,7 @@ export default function SignupPage() {
   const [batch, setBatch] = useState<string>(() => generateBatchOptions("B.Tech CSE")[0]);
   const [section, setSection] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -61,8 +63,15 @@ export default function SignupPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMsg("");
+
+    const phoneCheck = isValidIndianMobile(phoneNumber);
+    if (!phoneCheck.valid) {
+      setPhoneError(phoneCheck.error);
+      return;
+    }
+    setPhoneError("");
+    setIsLoading(true);
 
     try {
       const res = await fetch("/api/auth/signup", {
@@ -74,7 +83,7 @@ export default function SignupPage() {
           course,
           batch,
           section,
-          phone_number: phoneNumber,
+          phone_number: phoneCheck.normalized,
           email,
           password,
         }),
@@ -248,20 +257,34 @@ export default function SignupPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="phone_number" className="text-[#880E4F] font-medium">
-                    Phone Number (10 digits)
+                    Phone Number
                   </Label>
                   <Input
                     id="phone_number"
+                    type="tel"
+                    inputMode="tel"
                     required
-                    inputMode="numeric"
-                    pattern="[0-9]{10}"
-                    placeholder="9876543210"
+                    maxLength={20}
+                    placeholder={PHONE_PLACEHOLDER}
                     value={phoneNumber}
-                    onChange={(e) =>
-                      setPhoneNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
-                    }
+                    aria-invalid={Boolean(phoneError) || undefined}
+                    aria-describedby={phoneError ? "phone_number-error" : undefined}
+                    onChange={(e) => {
+                      setPhoneNumber(e.target.value);
+                      if (phoneError) setPhoneError("");
+                    }}
+                    onBlur={() => {
+                      if (!phoneNumber.trim()) return;
+                      const check = isValidIndianMobile(phoneNumber);
+                      setPhoneError(check.valid ? "" : check.error);
+                    }}
                     className="h-10 border-stone-200 bg-white"
                   />
+                  {phoneError && (
+                    <p id="phone_number-error" role="alert" className="text-xs text-red-600">
+                      {phoneError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

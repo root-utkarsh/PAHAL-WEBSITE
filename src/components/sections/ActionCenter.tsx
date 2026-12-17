@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createClient } from '@/lib/supabase/client'
 import { isValidQid, QID_LENGTH, sanitizeQidInput } from '@/lib/academic'
+import { isValidIndianMobile, PHONE_PLACEHOLDER } from '@/lib/phone'
 import type { Event } from '@/lib/types/database'
 
 interface ActionCenterProps {
@@ -142,7 +143,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     }
   }
 
-  const validateFields = (prefix: string, formData: FormData, rules: { field: string; label: string; required?: boolean; type?: 'email' | 'qid' | 'rating' }[]) => {
+  const validateFields = (prefix: string, formData: FormData, rules: { field: string; label: string; required?: boolean; type?: 'email' | 'qid' | 'rating' | 'phone' }[]) => {
     const errors: Record<string, string> = {}
     for (const rule of rules) {
       const val = ((formData.get(rule.field) as string) || '').trim()
@@ -158,6 +159,11 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
         errors[key] = 'Enter a valid email address.'
       } else if (rule.type === 'qid' && !isValidQid(val)) {
         errors[key] = 'Q-ID must be exactly 8 digits.'
+      } else if (rule.type === 'phone') {
+        const phoneCheck = isValidIndianMobile(val)
+        if (!phoneCheck.valid) {
+          errors[key] = phoneCheck.error
+        }
       } else if (rule.type === 'rating') {
         const num = Number(val)
         if (!Number.isInteger(num) || num < 1 || num > 5) {
@@ -183,6 +189,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
       { field: 'name', label: 'Full Name', required: true },
       { field: 'email', label: 'Email Address', required: true, type: 'email' },
       { field: 'qid', label: 'Q-ID', required: true, type: 'qid' },
+      { field: 'phone', label: 'Phone Number', type: 'phone' },
       { field: 'message', label: 'Motivation', required: true },
     ])
     if (!ok) return
@@ -190,6 +197,9 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     setSubmitStatus('submitting')
     setErrorMessage('')
     const qid = (formData.get('qid') as string)?.trim() || null
+    const rawPhone = ((formData.get('phone') as string) || '').trim()
+    const phoneCheck = rawPhone ? isValidIndianMobile(rawPhone) : null
+    const normalizedPhone = phoneCheck && phoneCheck.valid ? phoneCheck.normalized : null
     const department = selectedDepartment || (formData.get('department') as string) || null
 
     const { error } = await supabase.from('submissions').insert({
@@ -197,7 +207,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
       name: formData.get('name') as string,
       email: formData.get('email') as string,
       qid,
-      phone: (formData.get('phone') as string) || null,
+      phone: normalizedPhone,
       department,
       message_content: formData.get('message') as string,
     })
@@ -263,6 +273,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
       { field: 'name', label: 'Full Name', required: true },
       { field: 'email', label: 'Email Address', required: true, type: 'email' },
       { field: 'qid', label: 'Q-ID', required: true, type: 'qid' },
+      { field: 'phone', label: 'Phone Number', type: 'phone' },
       { field: 'eventName', label: 'Target Event', required: true },
       { field: 'message', label: 'Motivation', required: true },
     ])
@@ -273,12 +284,15 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     const eventName = formData.get('eventName') as string
     const matchedEvent = activeEvents.find((ev) => ev.title === eventName)
     const qid = (formData.get('qid') as string)?.trim() || null
+    const rawPhone = ((formData.get('phone') as string) || '').trim()
+    const phoneCheck = rawPhone ? isValidIndianMobile(rawPhone) : null
+    const normalizedPhone = phoneCheck && phoneCheck.valid ? phoneCheck.normalized : null
 
     const { error } = await supabase.from('event_volunteers').insert({
       name: formData.get('name') as string,
       email: formData.get('email') as string,
       qid,
-      phone: (formData.get('phone') as string) || null,
+      phone: normalizedPhone,
       event_name: eventName,
       event_id: matchedEvent?.id || null,
       message: formData.get('message') as string,
@@ -429,7 +443,18 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="v-phone" className="text-primary font-medium">Phone Number</Label>
-                        <Input id="v-phone" name="phone" type="tel" className="input-glow border-primary/20 focus-visible:ring-primary font-sans" />
+                        <Input
+                          id="v-phone"
+                          name="phone"
+                          type="tel"
+                          inputMode="tel"
+                          maxLength={20}
+                          placeholder={PHONE_PLACEHOLDER}
+                          onChange={() => clearFieldError('v-phone')}
+                          {...fieldErrorProps('v-phone')}
+                          className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
+                        />
+                        <FieldError fieldErrors={fieldErrors} id="v-phone" />
                       </div>
                     </div>
 
@@ -662,7 +687,18 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="ev-phone" className="text-primary font-medium">Phone Number</Label>
-                          <Input id="ev-phone" name="phone" type="tel" className="input-glow border-primary/20 focus-visible:ring-primary font-sans" />
+                          <Input
+                            id="ev-phone"
+                            name="phone"
+                            type="tel"
+                            inputMode="tel"
+                            maxLength={20}
+                            placeholder={PHONE_PLACEHOLDER}
+                            onChange={() => clearFieldError('ev-phone')}
+                            {...fieldErrorProps('ev-phone')}
+                            className="input-glow border-primary/20 focus-visible:ring-primary font-sans"
+                          />
+                          <FieldError fieldErrors={fieldErrors} id="ev-phone" />
                         </div>
                       </div>
 
