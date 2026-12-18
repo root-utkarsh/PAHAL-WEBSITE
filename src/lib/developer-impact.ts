@@ -28,7 +28,10 @@ export async function getDeveloperImpactStats(): Promise<DeveloperImpactStats | 
         .select("id", { count: "exact", head: true })
         .neq("role", "admin")
         .eq("is_onboarded", true),
-      admin.from("events").select("id", { count: "exact", head: true }),
+      admin
+        .from("events")
+        .select("id", { count: "exact", head: true })
+        .eq("is_hidden", false),
       admin
         .from("event_registrations")
         .select("id", { count: "exact", head: true })

@@ -3,11 +3,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Event, EventImage } from "@/lib/types/database";
 
-const { mockFrom } = vi.hoisted(() => ({
+const { mockFrom, mockNotFound } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
+  mockNotFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
 }));
 
 vi.mock("server-only", () => ({}));
+
+vi.mock("next/navigation", () => ({
+  notFound: mockNotFound,
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -68,10 +75,11 @@ vi.mock("next/image", () => ({
 
 import EventDetailPage from "../page";
 
-function mockEventQueries(event: Event, images: EventImage[] = []) {
+function mockEventQueries(event: Event | null, images: EventImage[] = []) {
   const single = vi.fn().mockResolvedValue({ data: event, error: null });
-  const eqEvent = vi.fn().mockReturnValue({ single });
-  const selectEvent = vi.fn().mockReturnValue({ eq: eqEvent });
+  const eqHidden = vi.fn().mockReturnValue({ single });
+  const eqId = vi.fn().mockReturnValue({ eq: eqHidden });
+  const selectEvent = vi.fn().mockReturnValue({ eq: eqId });
 
   const orderCreated = vi.fn().mockResolvedValue({ data: images, error: null });
   const orderPos = vi.fn().mockReturnValue({ order: orderCreated });
@@ -81,11 +89,23 @@ function mockEventQueries(event: Event, images: EventImage[] = []) {
   mockFrom
     .mockReturnValueOnce({ select: selectEvent })
     .mockReturnValueOnce({ select: selectImg });
+
+  return { eqHidden };
 }
 
 describe("/events/[id] EventDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("calls notFound (404) when an event is hidden or filtered out", async () => {
+    const { eqHidden } = mockEventQueries(null, []);
+
+    await expect(
+      EventDetailPage({ params: Promise.resolve({ id: "evt-hidden" }) })
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(eqHidden).toHaveBeenCalledWith("is_hidden", false);
+    expect(mockNotFound).toHaveBeenCalledTimes(1);
   });
 
   it("renders standard event view without report metadata when event has no report", async () => {

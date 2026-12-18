@@ -45,6 +45,7 @@ export default async function Home() {
     supabase
       .from("events")
       .select("*")
+      .eq("is_hidden", false)
       .order("event_date", { ascending: false }),
     supabase
       .from("event_images")

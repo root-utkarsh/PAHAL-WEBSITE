@@ -66,7 +66,9 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
   const [errorMessage, setErrorMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [activeEvents, setActiveEvents] = useState<Event[]>(() =>
-    (initialEvents || []).filter((e) => e.accepting_volunteers !== false)
+    (initialEvents || []).filter(
+      (e) => !e.is_hidden && e.accepting_volunteers !== false
+    )
   )
   const [loadingEvents, setLoadingEvents] = useState(!initialEvents || initialEvents.length === 0)
 
@@ -115,11 +117,12 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
         const { data } = await supabase
           .from('events')
           .select('*')
+          .eq('is_hidden', false)
           .order('event_date', { ascending: true })
 
         if (data) {
           const openEvents = (data as Event[]).filter(
-            (e) => e.accepting_volunteers !== false
+            (e) => !e.is_hidden && e.accepting_volunteers !== false
           )
           setActiveEvents(openEvents)
         }

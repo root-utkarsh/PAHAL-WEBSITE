@@ -34,6 +34,7 @@ export default async function StudentDashboardPage() {
     supabase
       .from("events")
       .select("*")
+      .eq("is_hidden", false)
       .gte("event_date", todayIST)
       .order("event_date", { ascending: true }),
     supabase.rpc("get_event_registration_counts"),

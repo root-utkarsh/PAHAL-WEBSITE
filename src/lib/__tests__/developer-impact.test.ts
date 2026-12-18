@@ -46,7 +46,9 @@ describe("getDeveloperImpactStats", () => {
       }
       if (table === "events") {
         return {
-          select: async () => ({ count: 24, error: null }),
+          select: () => ({
+            eq: async () => ({ count: 24, error: null }),
+          }),
         };
       }
       if (table === "event_registrations") {
@@ -78,7 +80,11 @@ describe("getDeveloperImpactStats", () => {
         };
       }
       if (table === "events") {
-        return { select: async () => ({ count: 24, error: null }) };
+        return {
+          select: () => ({
+            eq: async () => ({ count: 24, error: null }),
+          }),
+        };
       }
       return {
         select: () => ({
