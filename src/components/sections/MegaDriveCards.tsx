@@ -1,8 +1,10 @@
 'use client';
 
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { Calendar } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
@@ -17,6 +19,24 @@ interface MegaDriveCardsProps {
   headingId?: string;
   emptyMessage?: string;
   className?: string;
+  initialVisibleCount?: number;
+}
+
+export function getVisibleMegaDriveEvents(
+  events: EventWithGallerySummary[],
+  initialVisibleCount: number | undefined,
+  expanded: boolean
+): EventWithGallerySummary[] {
+  if (!events || events.length === 0) return [];
+  if (
+    expanded ||
+    initialVisibleCount === undefined ||
+    initialVisibleCount <= 0 ||
+    events.length <= initialVisibleCount
+  ) {
+    return events;
+  }
+  return events.slice(0, initialVisibleCount);
 }
 
 export function MegaDriveCards({
@@ -26,8 +46,22 @@ export function MegaDriveCards({
   headingId = 'mega-drives-heading',
   emptyMessage,
   className = 'bg-[#FFF0F5]',
+  initialVisibleCount,
 }: MegaDriveCardsProps) {
+  const [expanded, setExpanded] = useState(false);
+  const gridId = useId();
+
   if ((!events || events.length === 0) && !emptyMessage) return null;
+
+  const canToggle =
+    initialVisibleCount !== undefined &&
+    initialVisibleCount > 0 &&
+    events.length > initialVisibleCount;
+  const visibleEvents = getVisibleMegaDriveEvents(
+    events,
+    initialVisibleCount,
+    expanded
+  );
 
   return (
     <section aria-labelledby={headingId} className={`w-full py-12 md:py-16 rounded-3xl ${className}`}>
@@ -46,8 +80,9 @@ export function MegaDriveCards({
             <p className="text-[#880E4F]/70 font-[family-name:var(--font-sans)]">{emptyMessage}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
-            {events.map((drive) => (
+          <>
+          <div id={gridId} className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+            {visibleEvents.map((drive) => (
               <motion.div
                 key={drive.id}
                 whileHover={{ scale: 1.02 }}
@@ -117,7 +152,22 @@ export function MegaDriveCards({
                 </Card>
               </motion.div>
             ))}
-          </div>
+            </div>
+            {canToggle && (
+              <div className="mt-10 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-expanded={expanded}
+                  aria-controls={gridId}
+                  onClick={() => setExpanded((prev) => !prev)}
+                  className="rounded-full border-[#880E4F]/30 bg-white px-6 py-2.5 text-sm font-semibold text-[#880E4F] hover:bg-[#FFF0F5] hover:border-[#880E4F]/50 dark:bg-stone-900 dark:text-[#FF8DA1] dark:border-[#FF8DA1]/40 dark:hover:bg-stone-800"
+                >
+                  {expanded ? 'Show fewer' : `Show all ${events.length}`}
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>
