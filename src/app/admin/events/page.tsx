@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { CloudinaryImageUpload } from '@/components/admin/CloudinaryImageUpload';
 import { EventGalleryManager } from '@/components/admin/EventGalleryManager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -41,12 +40,43 @@ import {
 } from '@/lib/event-report';
 import type { Event, EventReportSection } from '@/lib/types/database';
 
+type EventDependencyCounts = {
+  registrations: number;
+  volunteers: number;
+  certificates: number;
+};
+
+type AdminEventRow = Event & {
+  dependency_counts?: EventDependencyCounts;
+};
+
+function formatDependencySummary(deps?: EventDependencyCounts): string {
+  if (!deps) return '';
+  const parts: string[] = [];
+  if (deps.registrations > 0) {
+    parts.push(`${deps.registrations} registration${deps.registrations === 1 ? '' : 's'}`);
+  }
+  if (deps.certificates > 0) {
+    parts.push(`${deps.certificates} certificate${deps.certificates === 1 ? '' : 's'}`);
+  }
+  if (deps.volunteers > 0) {
+    parts.push(`${deps.volunteers} volunteer${deps.volunteers === 1 ? '' : 's'}`);
+  }
+  return parts.join(', ');
+}
+
+function hasEventDependents(deps?: EventDependencyCounts): boolean {
+  if (!deps) return false;
+  return deps.registrations > 0 || deps.volunteers > 0 || deps.certificates > 0;
+}
+
 type EventFormState = {
   title: string;
   category: string;
   description: string;
   event_date: string;
   is_featured: boolean;
+  is_hidden: boolean;
   accepting_volunteers: boolean;
   is_registration_open: boolean;
   max_capacity: string;
@@ -67,6 +97,7 @@ const EMPTY_FORM: EventFormState = {
   description: '',
   event_date: '',
   is_featured: false,
+  is_hidden: false,
   accepting_volunteers: true,
   is_registration_open: true,
   max_capacity: '',
@@ -82,46 +113,73 @@ const EMPTY_FORM: EventFormState = {
 };
 
 export default function EventsAdminPage() {
-  const [events, setEvents] = useState<Event[]>([]);
+  const [events, setEvents] = useState<AdminEventRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'report'>('details');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [togglingHiddenId, setTogglingHiddenId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminEventRow | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [formData, setFormData] = useState<EventFormState>(EMPTY_FORM);
 
-  const supabase = createClient();
-
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from('events')
-      .select('*')
-      .order('event_date', { ascending: false });
-
-    if (data) setEvents(data as Event[]);
-    setLoading(false);
-  };
+    setActionError('');
+    try {
+      const res = await fetch('/api/admin/events', { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        events?: AdminEventRow[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setActionError(data.error || 'Failed to load events.');
+        return;
+      }
+      setEvents(data.events ?? []);
+    } catch {
+      setActionError('Network error while loading events.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { data } = await supabase
-        .from('events')
-        .select('*')
-        .order('event_date', { ascending: false });
-      if (!cancelled) {
-        if (data) setEvents(data as Event[]);
-        setLoading(false);
+      try {
+        const res = await fetch('/api/admin/events', { cache: 'no-store' });
+        const data = (await res.json().catch(() => ({}))) as {
+          events?: AdminEventRow[];
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setActionError(data.error || 'Failed to load events.');
+        } else {
+          setEvents(data.events ?? []);
+        }
+      } catch {
+        if (!cancelled) {
+          setActionError('Network error while loading events.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, []);
 
-  const handleOpenDialog = (event?: Event) => {
+  const handleOpenDialog = (event?: AdminEventRow) => {
     setFormError('');
     setActiveTab('details');
     if (event) {
@@ -132,6 +190,7 @@ export default function EventsAdminPage() {
         description: event.description || '',
         event_date: event.event_date.split('T')[0],
         is_featured: event.is_featured,
+        is_hidden: Boolean(event.is_hidden),
         accepting_volunteers: event.accepting_volunteers !== false,
         is_registration_open: event.is_registration_open !== false,
         max_capacity: event.max_capacity ? String(event.max_capacity) : '',
@@ -240,6 +299,7 @@ export default function EventsAdminPage() {
       description: formData.description,
       event_date: formData.event_date,
       is_featured: formData.is_featured,
+      is_hidden: formData.is_hidden,
       accepting_volunteers: formData.accepting_volunteers,
       is_registration_open: formData.is_registration_open,
       max_capacity: parsedCapacity,
@@ -261,23 +321,85 @@ export default function EventsAdminPage() {
     }
 
     setIsDialogOpen(false);
-    fetchEvents();
+    await fetchEvents();
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to delete this event?')) {
-      const res = await fetch(`/api/admin/events?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
+  const handleToggleHidden = async (event: AdminEventRow, nextHidden?: boolean) => {
+    setActionError('');
+    setTogglingHiddenId(event.id);
+    const targetHidden = nextHidden ?? !Boolean(event.is_hidden);
+    try {
+      const res = await fetch('/api/admin/events', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: event.id, is_hidden: targetHidden }),
       });
-      if (res.ok) {
-        fetchEvents();
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setActionError(data.error || `Failed to ${targetHidden ? 'hide' : 'unhide'} event.`);
+        return;
       }
+      await fetchEvents();
+    } catch {
+      setActionError('Network error while updating event visibility.');
+    } finally {
+      setTogglingHiddenId(null);
+    }
+  };
+
+  const openDeleteDialog = (event: AdminEventRow) => {
+    setDeleteError('');
+    setDeleteConfirmInput('');
+    setDeleteTarget(event);
+  };
+
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    if (deleteConfirmInput.trim() !== deleteTarget.title.trim()) {
+      setDeleteError('Please type the exact event title to confirm deletion.');
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(
+        `/api/admin/events?id=${encodeURIComponent(deleteTarget.id)}`,
+        { method: 'DELETE' }
+      );
+      const errData = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        dependency_counts?: EventDependencyCounts;
+      };
+      if (!res.ok) {
+        setDeleteError(
+          errData.error || 'Failed to delete event.'
+        );
+        if (errData.dependency_counts) {
+          const deps = errData.dependency_counts;
+          setEvents((prev) =>
+            prev.map((ev) =>
+              ev.id === deleteTarget.id ? { ...ev, dependency_counts: deps } : ev
+            )
+          );
+        }
+        return;
+      }
+
+      setDeleteTarget(null);
+      setDeleteConfirmInput('');
+      await fetchEvents();
+    } catch {
+      setDeleteError('Network error while deleting event.');
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-3 flex-wrap">
         <h2 className="text-3xl font-heading font-bold text-[#880E4F]">Manage Events</h2>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger>
@@ -410,6 +532,18 @@ export default function EventsAdminPage() {
                     />
                     <Label htmlFor="is_registration_open" className="cursor-pointer">
                       Open for Student Portal Registrations
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      id="is_hidden"
+                      checked={formData.is_hidden}
+                      onChange={(e) => setFormData({ ...formData, is_hidden: e.target.checked })}
+                      className="w-4 h-4 rounded border-gray-300 text-[#880E4F] focus:ring-[#FF8DA1]"
+                    />
+                    <Label htmlFor="is_hidden" className="cursor-pointer">
+                      Hide from public pages (keeps registrations and certificates working)
                     </Label>
                   </div>
                   <div className="space-y-2">
@@ -626,10 +760,22 @@ export default function EventsAdminPage() {
         </Dialog>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-[#FF8DA1]/30 overflow-hidden">
+      {actionError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+        >
+          <span>{actionError}</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setActionError('')}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+
+      <div className="bg-white dark:bg-stone-900 rounded-xl shadow-sm border border-[#FF8DA1]/30 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#FFF0F5] text-[#880E4F] font-semibold">
+            <thead className="bg-[#FFF0F5] dark:bg-stone-800 text-[#880E4F] dark:text-[#FF8DA1] font-semibold">
               <tr>
                 <th className="px-6 py-4">Title</th>
                 <th className="px-6 py-4">Category</th>
@@ -649,53 +795,200 @@ export default function EventsAdminPage() {
                   <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No events found.</td>
                 </tr>
               ) : (
-                events.map((event) => (
-                  <tr key={event.id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-6 py-4 font-medium">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span>{event.title}</span>
-                        {hasEventReportContent(event) && (
-                          <Badge variant="outline" className="text-[11px] bg-emerald-50 text-emerald-800 border-emerald-200">
-                            Report
-                          </Badge>
+                events.map((event) => {
+                  const hasDependents = hasEventDependents(event.dependency_counts);
+                  const depSummary = formatDependencySummary(event.dependency_counts);
+                  const isHidden = Boolean(event.is_hidden);
+                  return (
+                    <tr
+                      key={event.id}
+                      className={`border-b border-gray-100 dark:border-stone-800 hover:bg-gray-50 dark:hover:bg-stone-800/50 ${
+                        isHidden ? 'opacity-80 bg-stone-50/60 dark:bg-stone-900/40' : ''
+                      }`}
+                    >
+                      <td className="px-6 py-4 font-medium">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{event.title}</span>
+                          {isHidden && (
+                            <Badge variant="outline" className="text-[11px] bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                              Hidden
+                            </Badge>
+                          )}
+                          {hasEventReportContent(event) && (
+                            <Badge variant="outline" className="text-[11px] bg-emerald-50 text-emerald-800 border-emerald-200">
+                              Report
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <Badge variant="outline" className="bg-[#FFF0F5] text-[#880E4F] border-[#FF8DA1]">
+                          {event.category.replace('_', ' ')}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4">{new Date(event.event_date).toLocaleDateString()}</td>
+                      <td className="px-6 py-4">
+                        {event.is_featured ? (
+                          <Badge className="bg-[#FF8DA1] text-[#880E4F]">Yes</Badge>
+                        ) : (
+                          <span className="text-gray-400">-</span>
                         )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge variant="outline" className="bg-[#FFF0F5] text-[#880E4F] border-[#FF8DA1]">
-                        {event.category.replace('_', ' ')}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4">{new Date(event.event_date).toLocaleDateString()}</td>
-                    <td className="px-6 py-4">
-                      {event.is_featured ? (
-                        <Badge className="bg-[#FF8DA1] text-[#880E4F]">Yes</Badge>
-                      ) : (
-                        <span className="text-gray-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      {event.accepting_volunteers !== false ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Open</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-gray-400">Closed</Badge>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-right space-x-2">
-                      <Button variant="outline" size="sm" aria-label={`Edit ${event.title}`} onClick={() => handleOpenDialog(event)}>
-                        Edit
-                      </Button>
-                      <Button variant="destructive" size="sm" aria-label={`Delete ${event.title}`} onClick={() => handleDelete(event.id)}>
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-6 py-4">
+                        {event.accepting_volunteers !== false ? (
+                          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Open</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-gray-400">Closed</Badge>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="inline-flex flex-col items-end gap-1.5">
+                          <div className="flex items-center justify-end gap-2 flex-wrap">
+                            <Button variant="outline" size="sm" aria-label={`Edit ${event.title}`} onClick={() => handleOpenDialog(event)}>
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={togglingHiddenId === event.id}
+                              aria-label={`${isHidden ? 'Unhide' : 'Hide'} ${event.title}`}
+                              onClick={() => void handleToggleHidden(event)}
+                              className={
+                                isHidden
+                                  ? 'border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300'
+                                  : 'border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300'
+                              }
+                            >
+                              {isHidden ? (
+                                <>
+                                  <Eye className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                                  {togglingHiddenId === event.id ? 'Updating...' : 'Unhide'}
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                                  {togglingHiddenId === event.id ? 'Updating...' : 'Hide'}
+                                </>
+                              )}
+                            </Button>
+                            {!hasDependents && (
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                aria-label={`Delete ${event.title}`}
+                                onClick={() => openDeleteDialog(event)}
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                          {hasDependents && (
+                            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground max-w-xs text-right">
+                              <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                              <span>
+                                Protected ({depSummary}) — use Hide instead.
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setDeleteTarget(null);
+            setDeleteError('');
+            setDeleteConfirmInput('');
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-red-700 dark:text-red-400">
+              Confirm Permanent Delete
+            </DialogTitle>
+          </DialogHeader>
+          {deleteTarget && (
+            <form onSubmit={handleConfirmDelete} className="space-y-4 pt-2">
+              <p className="text-sm text-muted-foreground">
+                This will permanently delete{' '}
+                <strong className="text-foreground">{deleteTarget.title}</strong> and any
+                gallery photos attached to it. This cannot be undone.
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-delete-title">
+                  Type the exact event title to confirm:
+                </Label>
+                <p className="rounded-md bg-muted px-3 py-1.5 font-mono text-xs select-all break-all">
+                  {deleteTarget.title}
+                </p>
+                <Input
+                  id="confirm-delete-title"
+                  autoComplete="off"
+                  placeholder="Type event title..."
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                />
+              </div>
+
+              {deleteError && (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-md border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300"
+                >
+                  <p>{deleteError}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const target = deleteTarget;
+                      setDeleteTarget(null);
+                      await handleToggleHidden(target, true);
+                    }}
+                  >
+                    Hide event instead
+                  </Button>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => {
+                    setDeleteTarget(null);
+                    setDeleteError('');
+                    setDeleteConfirmInput('');
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={
+                    deleting ||
+                    deleteConfirmInput.trim() !== deleteTarget.title.trim()
+                  }
+                >
+                  {deleting ? 'Deleting...' : 'Delete Permanently'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

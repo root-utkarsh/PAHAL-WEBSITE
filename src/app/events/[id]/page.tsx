@@ -36,6 +36,7 @@ export async function generateMetadata({
     .from('events')
     .select('title, description')
     .eq('id', id)
+    .eq('is_hidden', false)
     .single();
 
   if (!event) {
@@ -57,7 +58,7 @@ export default async function EventDetailPage({
   const supabase = await createClient();
 
   const [{ data: rawEvent }, { data: galleryData }] = await Promise.all([
-    supabase.from('events').select('*').eq('id', id).single(),
+    supabase.from('events').select('*').eq('id', id).eq('is_hidden', false).single(),
     supabase
       .from('event_images')
       .select('*')

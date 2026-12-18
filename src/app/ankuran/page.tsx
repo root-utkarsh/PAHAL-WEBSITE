@@ -26,6 +26,7 @@ export default async function AnkuranPage() {
     .from('events')
     .select('*')
     .eq('category', 'ankuran')
+    .eq('is_hidden', false)
     .order('event_date', { ascending: false });
 
   const baseEvents = (rawAnkuranEvents as Event[] | null) ?? [];

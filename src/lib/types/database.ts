@@ -34,6 +34,7 @@ export type Event = {
   event_date: string;
   image_url: string | null;
   is_featured: boolean;
+  is_hidden?: boolean;
   accepting_volunteers?: boolean;
   is_registration_open?: boolean;
   max_capacity?: number | null;
