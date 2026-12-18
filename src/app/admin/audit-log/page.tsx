@@ -20,6 +20,7 @@ const DEFAULT_ACTIONS = [
   "event.update",
   "event.delete",
   "event.featured_toggle",
+  "event.report.update",
   "event.settings_update",
   "sunday_visit.approve",
   "sunday_visit.reject",

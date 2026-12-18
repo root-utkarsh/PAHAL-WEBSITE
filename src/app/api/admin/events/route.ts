@@ -2,6 +2,10 @@ import { revalidateEventGalleryPaths } from "@/lib/event-revalidation";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/auth";
 import { actorFromProfile, buildAuditDiff, logAudit } from "@/lib/audit";
+import {
+  REPORT_FIELD_KEYS,
+  sanitizeEventReportPayload,
+} from "@/lib/event-report";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function sanitizeEventPayload(body: Record<string, unknown>) {
@@ -16,6 +20,8 @@ function sanitizeEventPayload(body: Record<string, unknown>) {
     maxCapacity = parsed;
   }
 
+  const reportFields = sanitizeEventReportPayload(body);
+
   return {
     title: String(body.title ?? "").trim(),
     category: String(body.category ?? "sunday_visit").trim(),
@@ -27,11 +33,29 @@ function sanitizeEventPayload(body: Record<string, unknown>) {
       body.is_registration_open === undefined ? true : Boolean(body.is_registration_open),
     max_capacity: maxCapacity,
     image_url: body.image_url ? String(body.image_url).trim() : null,
+    ...reportFields,
   };
 }
 
 function revalidateEventPaths(eventId?: string) {
   revalidateEventGalleryPaths(eventId);
+}
+
+const REPORT_KEY_SET = new Set<string>(REPORT_FIELD_KEYS);
+
+function extractReportDiff(diff: {
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+}) {
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const key of Object.keys(diff.after)) {
+    if (REPORT_KEY_SET.has(key)) {
+      before[key] = diff.before[key] ?? null;
+      after[key] = diff.after[key] ?? null;
+    }
+  }
+  return { before, after, hasReportChanges: Object.keys(after).length > 0 };
 }
 
 export async function POST(request: Request) {
@@ -69,9 +93,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  revalidateEventPaths();
+  revalidateEventPaths(data.id);
+  const actor = actorFromProfile(adminCtx.profile, adminCtx.user);
   await logAudit({
-    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
+    actor,
     action: "event.create",
     entityType: "event",
     entityId: data.id,
@@ -79,6 +104,25 @@ export async function POST(request: Request) {
     metadata: { after: data },
     requestHeaders: request.headers,
   });
+
+  const hasInitialReport = REPORT_FIELD_KEYS.some(
+    (key) => payload[key] !== undefined && payload[key] !== null
+  );
+  if (hasInitialReport) {
+    await logAudit({
+      actor,
+      action: "event.report.update",
+      entityType: "event",
+      entityId: data.id,
+      summary: `Saved activity report details for "${data.title}"`,
+      metadata: {
+        after: Object.fromEntries(
+          REPORT_FIELD_KEYS.map((key) => [key, (data as Record<string, unknown>)[key] ?? null])
+        ),
+      },
+      requestHeaders: request.headers,
+    });
+  }
 
   return NextResponse.json({ event: data });
 }
@@ -134,37 +178,68 @@ export async function PATCH(request: Request) {
     before as Record<string, unknown> | null,
     data as Record<string, unknown>
   );
+  const changedKeys = Object.keys(diff.after);
   const featuredChangedOnly =
     Boolean(before) &&
-    Object.keys(diff.after).length === 1 &&
+    changedKeys.length === 1 &&
     diff.after.is_featured !== undefined;
+  const reportDiff = extractReportDiff(diff);
+  const nonReportChanged = changedKeys.some((key) => !REPORT_KEY_SET.has(key));
+  const reportChangedOnly =
+    Boolean(before) && reportDiff.hasReportChanges && !nonReportChanged;
 
   revalidateEventPaths(id);
-  await logAudit({
-    actor: actorFromProfile(adminCtx.profile, adminCtx.user),
-    action: featuredChangedOnly ? "event.featured_toggle" : "event.update",
-    entityType: "event",
-    entityId: id,
-    summary: featuredChangedOnly
-      ? `${data.is_featured ? "Featured" : "Unfeatured"} event "${data.title}"`
-      : `Updated event "${data.title}"`,
-    metadata: { diff },
-    requestHeaders: request.headers,
-  });
+  const actor = actorFromProfile(adminCtx.profile, adminCtx.user);
 
-  if (!featuredChangedOnly && before && before.is_featured !== data.is_featured) {
+  if (reportChangedOnly) {
     await logAudit({
-      actor: actorFromProfile(adminCtx.profile, adminCtx.user),
-      action: "event.featured_toggle",
+      actor,
+      action: "event.report.update",
       entityType: "event",
       entityId: id,
-      summary: `${data.is_featured ? "Featured" : "Unfeatured"} event "${data.title}"`,
-      metadata: {
-        before: { is_featured: before.is_featured },
-        after: { is_featured: data.is_featured },
-      },
+      summary: `Updated activity report for "${data.title}"`,
+      metadata: { diff: { before: reportDiff.before, after: reportDiff.after } },
       requestHeaders: request.headers,
     });
+  } else {
+    await logAudit({
+      actor,
+      action: featuredChangedOnly ? "event.featured_toggle" : "event.update",
+      entityType: "event",
+      entityId: id,
+      summary: featuredChangedOnly
+        ? `${data.is_featured ? "Featured" : "Unfeatured"} event "${data.title}"`
+        : `Updated event "${data.title}"`,
+      metadata: { diff },
+      requestHeaders: request.headers,
+    });
+
+    if (!featuredChangedOnly && before && before.is_featured !== data.is_featured) {
+      await logAudit({
+        actor,
+        action: "event.featured_toggle",
+        entityType: "event",
+        entityId: id,
+        summary: `${data.is_featured ? "Featured" : "Unfeatured"} event "${data.title}"`,
+        metadata: {
+          before: { is_featured: before.is_featured },
+          after: { is_featured: data.is_featured },
+        },
+        requestHeaders: request.headers,
+      });
+    }
+
+    if (reportDiff.hasReportChanges) {
+      await logAudit({
+        actor,
+        action: "event.report.update",
+        entityType: "event",
+        entityId: id,
+        summary: `Updated activity report for "${data.title}"`,
+        metadata: { diff: { before: reportDiff.before, after: reportDiff.after } },
+        requestHeaders: request.headers,
+      });
+    }
   }
 
   return NextResponse.json({ event: data });
