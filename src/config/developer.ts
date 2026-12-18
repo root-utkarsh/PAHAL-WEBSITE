@@ -22,7 +22,7 @@ export const DEVELOPER_CONFIG: DeveloperConfig = {
   linkedinUrl: "[[LinkedIn URL]]",
   githubUrl: "https://github.com/root-utkarsh",
   email: "utkarshoffcialmail@gmail.com",
-  photoPath: "/images/developer-utkarsh.png",
+  photoPath: "/images/developer-utkarsh.jpg",
 };
 
 /**
