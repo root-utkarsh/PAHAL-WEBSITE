@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
 import { EventPhoto } from '@/components/shared/EventPhoto';
+import { hasEventReportContent } from '@/lib/event-report';
 import type { EventWithGallerySummary } from '@/lib/types/database';
 
 interface MegaDriveCardsProps {
@@ -93,7 +94,7 @@ export function MegaDriveCards({
                         </p>
                       </div>
 
-                      <div className="pt-2">
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                         <Link
                           href={`/events/${drive.id}`}
                           aria-label={`Read full story about ${drive.title}`}
@@ -102,6 +103,14 @@ export function MegaDriveCards({
                           Read Full Story
                           <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
                         </Link>
+                        {hasEventReportContent(drive) && (
+                          <Link
+                            href={`/events/${drive.id}#activity-report`}
+                            className="text-xs font-medium text-[#880E4F]/85 underline underline-offset-4 hover:text-[#FF8DA1] transition-colors"
+                          >
+                            Read full report
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </article>

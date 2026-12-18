@@ -214,6 +214,7 @@ export function EventGallery({
                 width={activeImage.width}
                 height={activeImage.height}
                 layout="fill"
+                preventUpscale
                 sizes="95vw"
                 className="bg-black/40"
                 imgClassName="object-contain"

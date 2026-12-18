@@ -18,6 +18,11 @@ export interface EventPhotoProps {
    * "fill" keeps whatever aspect/height class the parent grid sets.
    */
   layout?: "dynamic" | "fill";
+  /**
+   * When true (or automatically on dynamic layouts with stored width < 800px),
+   * prevents small photos from stretching above their natural pixel size.
+   */
+  preventUpscale?: boolean;
   sizes?: string;
   priority?: boolean;
   className?: string;
@@ -61,6 +66,7 @@ export function EventPhoto({
   height,
   title,
   layout = "dynamic",
+  preventUpscale = false,
   sizes = "(max-width: 768px) 100vw, 800px",
   priority = false,
   className,
@@ -86,6 +92,23 @@ export function EventPhoto({
       : null;
 
   const isExtreme = activeDetected ? activeDetected.isExtreme : baseSpec.isExtreme;
+  const knownWidth =
+    baseSpec.hasStoredDimensions && typeof width === "number" && width > 0
+      ? width
+      : resolvedSrc && detectedDims?.src === resolvedSrc
+        ? detectedDims.width
+        : null;
+  const knownHeight =
+    baseSpec.hasStoredDimensions && typeof height === "number" && height > 0
+      ? height
+      : resolvedSrc && detectedDims?.src === resolvedSrc
+        ? detectedDims.height
+        : null;
+  const shouldCapUpscale =
+    (preventUpscale || (layout === "dynamic" && knownWidth !== null && knownWidth < 800)) &&
+    knownWidth !== null &&
+    knownHeight !== null;
+  const showBlurredBackdrop = isExtreme || shouldCapUpscale;
   const shouldUseFallbackCard =
     !resolvedSrc || kind === "unsupported" || failedSrc === resolvedSrc;
 
@@ -94,6 +117,7 @@ export function EventPhoto({
       className={cn(
         "relative w-full overflow-hidden bg-[#FFF0F5] dark:bg-stone-900",
         layout === "dynamic" ? baseSpec.aspectClass : "h-full",
+        shouldCapUpscale && "flex items-center justify-center",
         className
       )}
     >
@@ -111,7 +135,7 @@ export function EventPhoto({
         </div>
       ) : (
         <>
-          {isExtreme && (
+          {showBlurredBackdrop && (
             <>
               <Image
                 src={resolvedSrc}
@@ -132,11 +156,19 @@ export function EventPhoto({
           <Image
             src={resolvedSrc}
             alt={alt}
-            width={baseSpec.width}
-            height={baseSpec.height}
+            width={shouldCapUpscale ? knownWidth : baseSpec.width}
+            height={shouldCapUpscale ? knownHeight : baseSpec.height}
             sizes={sizes}
             priority={priority}
             unoptimized={kind === "cloudinary"}
+            style={
+              shouldCapUpscale
+                ? {
+                    maxWidth: `min(100%, ${knownWidth}px)`,
+                    maxHeight: `min(100%, ${knownHeight}px)`,
+                  }
+                : undefined
+            }
             onLoad={(e) => {
               if (!baseSpec.hasStoredDimensions && resolvedSrc) {
                 const { naturalWidth, naturalHeight } = e.currentTarget;
@@ -153,8 +185,10 @@ export function EventPhoto({
               if (resolvedSrc) setFailedSrc(resolvedSrc);
             }}
             className={cn(
-              "relative z-[1] h-full w-full",
-              isExtreme ? "object-contain" : "object-cover",
+              "relative z-[1]",
+              shouldCapUpscale
+                ? "h-auto w-auto max-h-full max-w-full object-contain"
+                : cn("h-full w-full", isExtreme ? "object-contain" : "object-cover"),
               imgClassName
             )}
           />

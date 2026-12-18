@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
 import { EventPhoto } from '@/components/shared/EventPhoto';
+import { hasEventReportContent } from '@/lib/event-report';
 import type { EventWithGallerySummary } from '@/lib/types/database';
 
 export function ImpactTimeline({ events }: { events: EventWithGallerySummary[] }) {
@@ -130,13 +131,21 @@ export function ImpactTimeline({ events }: { events: EventWithGallerySummary[] }
                           <p>{item.description}</p>
                         </div>
 
-                        <div className="pt-2">
+                        <div className="pt-2 flex flex-wrap items-center gap-4">
                           <Link
                             href={`/events/${item.id}`}
                             className="inline-flex items-center gap-2 text-sm font-semibold text-[#880E4F] hover:text-[#FF8DA1] transition-colors"
                           >
                             Open Full Event Page <span aria-hidden="true">→</span>
                           </Link>
+                          {hasEventReportContent(item) && (
+                            <Link
+                              href={`/events/${item.id}#activity-report`}
+                              className="text-xs font-medium text-[#880E4F]/85 underline underline-offset-4 hover:text-[#FF8DA1] transition-colors"
+                            >
+                              Read full report
+                            </Link>
+                          )}
                         </div>
                       </div>
                     </DialogContent>
