@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ExtraPhotosBadge } from '@/components/events/ExtraPhotosBadge';
 import { EventPhoto } from '@/components/shared/EventPhoto';
+import { hasEventReportContent } from '@/lib/event-report';
 import type { EventWithGallerySummary } from '@/lib/types/database';
 
 export function AwarenessHighlight({ events }: { events: EventWithGallerySummary[] }) {
@@ -93,6 +94,14 @@ export function AwarenessHighlight({ events }: { events: EventWithGallerySummary
                       View Session Details
                       <span aria-hidden="true">→</span>
                     </Link>
+                    {hasEventReportContent(latest) && (
+                      <Link
+                        href={`/events/${latest.id}#activity-report`}
+                        className="text-xs font-medium text-[#880E4F]/85 underline underline-offset-4 hover:text-[#FF8DA1] transition-colors"
+                      >
+                        Read full report
+                      </Link>
+                    )}
                   </div>
                 </div>
               </article>

@@ -108,6 +108,7 @@ export default async function Home() {
               headingId="mega-events-heading"
               emptyMessage="Mega Events will appear here once added in the admin panel."
               className="bg-[#FFF0F5]"
+              initialVisibleCount={6}
             />
 
             {/* 3. Blood Donation Drives */}

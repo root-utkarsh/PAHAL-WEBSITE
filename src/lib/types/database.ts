@@ -15,6 +15,11 @@ export type Profile = {
   created_at: string;
 };
 
+export type EventReportSection = {
+  heading: string;
+  body: string;
+};
+
 export type Event = {
   id: string;
   title: string;
@@ -32,6 +37,15 @@ export type Event = {
   accepting_volunteers?: boolean;
   is_registration_open?: boolean;
   max_capacity?: number | null;
+  slug?: string | null;
+  place?: string | null;
+  time_range?: string | null;
+  participants_count_label?: string | null;
+  community_focus?: string | null;
+  focus_tag?: string | null;
+  academic_year?: string | null;
+  report_sections?: EventReportSection[] | null;
+  closing_line?: string | null;
   created_at: string;
 };
 
