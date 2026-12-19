@@ -3,9 +3,12 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildDeterministicPhotoIds,
+  computeEmptyAttachPatch,
+  loadAttachMap,
   mapReportToEventInsert,
   parseCliArgs,
   REPORT_CLOUDINARY_FOLDER,
+  resolveReportsFilePath,
   runImportReports,
   validateImportEnvironment,
   type ImportReportDatabase,
@@ -14,6 +17,10 @@ import {
 
 const FIXTURE_IMAGES_DIR = path.resolve(process.cwd(), "data/report-import/images");
 const REPORTS_JSON_PATH = path.resolve(process.cwd(), "data/report-import/reports.json");
+const SUNDAY_VISITS_JSON_PATH = path.resolve(
+  process.cwd(),
+  "data/report-import/sunday-visits.json"
+);
 
 const TEST_ENV_CONFIG = {
   supabaseUrl: "https://chmggimipxyggjcypyti.supabase.co",
@@ -160,14 +167,18 @@ describe("scripts/import-reports", () => {
 
     expect(summary).toEqual({
       dryRun: true,
+      sourceFile: "reports.json",
       supabaseProjectRef: "chmggimipxyggjcypyti",
       cloudinaryCloudName: "rbpzwx3k",
       cloudinaryFolder: "pahal/reports",
       eventsToCreate: 1,
+      eventsToAttach: 0,
       eventsExistingSkipped: 0,
       photosToUpload: 2,
       photosExistingSkipped: 0,
       coverImagesToSet: 1,
+      differences: [],
+      knownIssues: [],
     });
     expect(logs.join("\n")).toContain("Target Supabase project ref: chmggimipxyggjcypyti");
     expect(logs.join("\n")).toContain("Target Cloudinary cloud name: rbpzwx3k");
@@ -255,14 +266,18 @@ describe("scripts/import-reports", () => {
 
     expect(summary).toEqual({
       dryRun: false,
+      sourceFile: "reports.json",
       supabaseProjectRef: "chmggimipxyggjcypyti",
       cloudinaryCloudName: "rbpzwx3k",
       cloudinaryFolder: "pahal/reports",
       eventsToCreate: 0,
+      eventsToAttach: 0,
       eventsExistingSkipped: 1,
       photosToUpload: 1,
       photosExistingSkipped: 1,
       coverImagesToSet: 0,
+      differences: [],
+      knownIssues: [],
     });
     expect(db.insertEvent).not.toHaveBeenCalled();
     expect(db.setCoverImageIfEmpty).not.toHaveBeenCalled();
@@ -282,5 +297,208 @@ describe("scripts/import-reports", () => {
         position: 1,
       })
     );
+  });
+
+  it("parses --file argument, resolves default vs Sunday visits file, and maps sunday_visit category", async () => {
+    expect(parseCliArgs(["--dry-run"])).toEqual({
+      dryRun: true,
+      confirmProject: null,
+      file: "reports.json",
+    });
+
+    const svArgs = parseCliArgs(["--file=sunday-visits.json", "--dry-run"]);
+    expect(svArgs).toEqual({
+      dryRun: true,
+      confirmProject: null,
+      file: "sunday-visits.json",
+    });
+    expect(resolveReportsFilePath(svArgs.file)).toBe(SUNDAY_VISITS_JSON_PATH);
+    expect(() => parseCliArgs(["--file="])).toThrow(/requires a non-empty file/i);
+    expect(() => resolveReportsFilePath("bad.txt")).toThrow(/\.json file/i);
+
+    const svFile = JSON.parse(
+      fs.readFileSync(SUNDAY_VISITS_JSON_PATH, "utf8")
+    ) as RawReportsFile;
+    expect(svFile.reports).toHaveLength(5);
+
+    const db: ImportReportDatabase = {
+      findEventBySlug: vi.fn().mockResolvedValue(null),
+      insertEvent: vi.fn(),
+      listEventImages: vi.fn().mockResolvedValue([]),
+      insertEventImage: vi.fn(),
+      setCoverImageIfEmpty: vi.fn(),
+    };
+    const logs: string[] = [];
+
+    const summary = await runImportReports({
+      options: svArgs,
+      reportsFile: svFile,
+      imagesDir: FIXTURE_IMAGES_DIR,
+      attachMap: loadAttachMap(path.resolve(process.cwd(), "data/report-import/attach-map.json")),
+      envConfig: TEST_ENV_CONFIG,
+      db,
+      uploader: vi.fn(),
+      log: (line) => logs.push(line),
+    });
+
+    expect(summary.eventsToCreate).toBe(5);
+    expect(summary.photosToUpload).toBe(26);
+    expect(summary.knownIssues.some((issue) => issue.includes("sv-2026-08-23-04.jpeg") && issue.includes("sv-2026-09-06-05.jpeg"))).toBe(true);
+    expect(logs.join("\n")).toContain("Source file: sunday-visits.json");
+    expect(logs.join("\n")).toContain("sv-2026-08-23-04.jpeg");
+    for (const r of svFile.reports) {
+      const mapped = mapReportToEventInsert(r, svFile.academic_year);
+      expect(mapped.category).toBe("sunday_visit");
+      expect(mapped.report_sections[0]?.heading).toBe("About the Visit");
+    }
+  });
+
+  it("attaches mapped reports without overwriting existing fields, preserves title/date diffs, and is idempotent on re-run", async () => {
+    const svFile = JSON.parse(
+      fs.readFileSync(SUNDAY_VISITS_JSON_PATH, "utf8")
+    ) as RawReportsFile;
+    const singleReportFile: RawReportsFile = {
+      academic_year: svFile.academic_year,
+      reports: [svFile.reports[0]],
+    };
+
+    const existingEvent = {
+      id: "evt-existing-sv",
+      slug: null,
+      title: "Sunday Visit: Community School",
+      category: "sunday_visit",
+      event_date: "2026-08-31",
+      description: "Manually curated summary must remain intact.",
+      image_url: null,
+      place: null,
+      time_range: null,
+      participants_count_label: null,
+      community_focus: null,
+      focus_tag: null,
+      academic_year: null,
+      report_sections: null,
+      closing_line: null,
+    };
+
+    const mapped = mapReportToEventInsert(svFile.reports[0], svFile.academic_year);
+    const diffPlan = computeEmptyAttachPatch(existingEvent, mapped);
+    expect(diffPlan.differences).toHaveLength(2);
+    expect(diffPlan.preservedFields).toEqual(["description"]);
+    expect(diffPlan.patch).not.toHaveProperty("description");
+    expect(diffPlan.patch).not.toHaveProperty("title");
+    expect(diffPlan.patch).not.toHaveProperty("event_date");
+    expect(diffPlan.patch).toHaveProperty("place", "Jaysingha Village");
+    expect(diffPlan.patch).toHaveProperty("slug", "sunday-visit-jaysingha-2026-08-23");
+    expect(diffPlan.patch).toHaveProperty("report_sections");
+
+    const fillEmptyReportFields = vi.fn().mockResolvedValue(undefined);
+    const insertEvent = vi.fn();
+    const insertEventImage = vi.fn().mockResolvedValue(undefined);
+    const setCoverImageIfEmpty = vi.fn().mockResolvedValue(undefined);
+
+    const db: ImportReportDatabase = {
+      findEventBySlug: vi.fn().mockResolvedValue(null),
+      findEventById: vi.fn().mockResolvedValue(existingEvent),
+      insertEvent,
+      fillEmptyReportFields,
+      listEventImages: vi.fn().mockResolvedValue([
+        {
+          id: "existing-img-1",
+          event_id: "evt-existing-sv",
+          url: "https://res.cloudinary.com/rbpzwx3k/image/upload/v1/pahal/reports/old.jpg",
+          public_id: "pahal/reports/old",
+          position: 0,
+        },
+      ]),
+      insertEventImage,
+      setCoverImageIfEmpty,
+    };
+    let uploadedSeq = 0;
+    const uploader = vi.fn().mockImplementation(async ({ publicIdLeaf }: { publicIdLeaf: string }) => {
+      uploadedSeq += 1;
+      return {
+        url: `https://res.cloudinary.com/rbpzwx3k/image/upload/v1/pahal/reports/${publicIdLeaf}.jpg`,
+        public_id: `pahal/reports/${publicIdLeaf}`,
+        width: 1000,
+        height: 800 + uploadedSeq,
+      };
+    });
+
+    const summary = await runImportReports({
+      options: parseCliArgs(["--confirm-project=chmggimipxyggjcypyti", "--file=sunday-visits.json"]),
+      reportsFile: singleReportFile,
+      imagesDir: FIXTURE_IMAGES_DIR,
+      attachMap: { "sunday-visit-jaysingha-2026-08-23": "evt-existing-sv" },
+      envConfig: TEST_ENV_CONFIG,
+      db,
+      uploader,
+      log: vi.fn(),
+    });
+
+    expect(summary.eventsToAttach).toBe(1);
+    expect(summary.eventsToCreate).toBe(0);
+    expect(summary.photosToUpload).toBe(4);
+    expect(summary.differences).toHaveLength(2);
+    expect(insertEvent).not.toHaveBeenCalled();
+    expect(fillEmptyReportFields).toHaveBeenCalledWith(
+      "evt-existing-sv",
+      expect.not.objectContaining({
+        title: expect.anything(),
+        event_date: expect.anything(),
+        category: expect.anything(),
+        description: expect.anything(),
+      })
+    );
+    expect(insertEventImage).toHaveBeenCalledWith(
+      expect.objectContaining({ event_id: "evt-existing-sv", position: 1 })
+    );
+    expect(setCoverImageIfEmpty).toHaveBeenCalledWith(
+      "evt-existing-sv",
+      expect.stringContaining("sv-2026-08-23-01")
+    );
+
+    // Re-run attach once fields + photos are populated -> must be a clean no-op
+    vi.clearAllMocks();
+    const rerunDb: ImportReportDatabase = {
+      findEventBySlug: vi.fn().mockResolvedValue(null),
+      findEventById: vi.fn().mockResolvedValue({
+        ...existingEvent,
+        ...diffPlan.patch,
+        image_url: "https://res.cloudinary.com/rbpzwx3k/image/upload/v1/pahal/reports/cover.jpg",
+      }),
+      insertEvent,
+      fillEmptyReportFields,
+      listEventImages: vi.fn().mockResolvedValue(
+        (svFile.reports[0].photos ?? []).map((p, idx) => ({
+          id: `img-${idx}`,
+          event_id: "evt-existing-sv",
+          url: `https://res.cloudinary.com/rbpzwx3k/image/upload/v1/pahal/reports/${buildDeterministicPhotoIds(svFile.reports[0].slug, p.file).publicIdLeaf}.jpg`,
+          public_id: buildDeterministicPhotoIds(svFile.reports[0].slug, p.file).fullPublicId,
+          position: idx + 1,
+        }))
+      ),
+      insertEventImage,
+      setCoverImageIfEmpty,
+    };
+
+    const rerunSummary = await runImportReports({
+      options: parseCliArgs(["--confirm-project=chmggimipxyggjcypyti", "--file=sunday-visits.json"]),
+      reportsFile: singleReportFile,
+      imagesDir: FIXTURE_IMAGES_DIR,
+      attachMap: { "sunday-visit-jaysingha-2026-08-23": "evt-existing-sv" },
+      envConfig: TEST_ENV_CONFIG,
+      db: rerunDb,
+      uploader,
+      log: vi.fn(),
+    });
+
+    expect(rerunSummary.eventsToAttach).toBe(0);
+    expect(rerunSummary.eventsExistingSkipped).toBe(1);
+    expect(rerunSummary.photosToUpload).toBe(0);
+    expect(rerunSummary.photosExistingSkipped).toBe(4);
+    expect(fillEmptyReportFields).not.toHaveBeenCalled();
+    expect(insertEventImage).not.toHaveBeenCalled();
+    expect(setCoverImageIfEmpty).not.toHaveBeenCalled();
+    expect(uploader).not.toHaveBeenCalled();
   });
 });

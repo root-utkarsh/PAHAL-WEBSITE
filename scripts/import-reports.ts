@@ -14,6 +14,7 @@ export type ReportPhotoInput = {
 export type RawReportInput = {
   number: number;
   slug: string;
+  category?: string | null;
   title: string;
   place?: string | null;
   community_focus?: string | null;
@@ -39,9 +40,12 @@ export type ReportSection = {
 };
 
 export type ReportEventCategory =
+  | "sunday_visit"
+  | "mega_drive"
   | "blood_donation"
-  | "awareness_event"
-  | "mega_drive";
+  | "ankuran"
+  | "guest_lecture"
+  | "awareness_event";
 
 export type MappedReportEvent = {
   title: string;
@@ -63,11 +67,35 @@ export type MappedReportEvent = {
   closing_line: string | null;
 };
 
+export type AttachableReportFields = {
+  slug: string | null;
+  description: string | null;
+  place: string | null;
+  time_range: string | null;
+  participants_count_label: string | null;
+  community_focus: string | null;
+  focus_tag: string | null;
+  academic_year: string | null;
+  report_sections: ReportSection[] | null;
+  closing_line: string | null;
+};
+
 export type ExistingEventRow = {
   id: string;
   slug: string | null;
   title: string;
+  category?: string | null;
+  event_date?: string | null;
+  description?: string | null;
   image_url: string | null;
+  place?: string | null;
+  time_range?: string | null;
+  participants_count_label?: string | null;
+  community_focus?: string | null;
+  focus_tag?: string | null;
+  academic_year?: string | null;
+  report_sections?: ReportSection[] | null;
+  closing_line?: string | null;
 };
 
 export type ExistingEventImageRow = {
@@ -85,9 +113,16 @@ export type UploadedPhotoResult = {
   height: number | null;
 };
 
+export type AttachMap = Record<string, string>;
+
 export type ImportReportDatabase = {
   findEventBySlug(slug: string): Promise<ExistingEventRow | null>;
+  findEventById?(id: string): Promise<ExistingEventRow | null>;
   insertEvent(event: MappedReportEvent): Promise<ExistingEventRow>;
+  fillEmptyReportFields?(
+    eventId: string,
+    patch: Partial<AttachableReportFields>
+  ): Promise<void>;
   listEventImages(eventId: string): Promise<ExistingEventImageRow[]>;
   insertEventImage(row: {
     event_id: string;
@@ -113,14 +148,26 @@ export type ImportCloudinaryUploader = (params: {
 export type ImportCliOptions = {
   dryRun: boolean;
   confirmProject: string | null;
+  file: string;
 };
 
 export const REPORT_CLOUDINARY_FOLDER = "pahal/reports";
 export const EXPECTED_IMAGES_CLOUD_NAME = "rbpzwx3k";
+export const DEFAULT_REPORTS_FILE = "reports.json";
 const FORBIDDEN_VIDEO_CLOUD_NAME = "qlikxol5";
 const MAX_EVENT_GALLERY_PHOTOS = 12;
 
+const ALLOWED_EVENT_CATEGORIES = new Set<ReportEventCategory>([
+  "sunday_visit",
+  "mega_drive",
+  "blood_donation",
+  "ankuran",
+  "guest_lecture",
+  "awareness_event",
+]);
+
 const SECTION_HEADINGS: Record<string, string> = {
+  about_the_visit: "About the Visit",
   date_and_location: "Date & Location",
   participants: "Participants",
   activities: "Activities",
@@ -144,6 +191,21 @@ const REPORT_CATEGORY_BY_NUMBER: Record<number, ReportEventCategory> = {
   11: "awareness_event",
   12: "mega_drive",
 };
+
+const ATTACHABLE_STRING_FIELDS = [
+  "slug",
+  "description",
+  "place",
+  "time_range",
+  "participants_count_label",
+  "community_focus",
+  "focus_tag",
+  "academic_year",
+  "closing_line",
+] as const;
+
+const EXISTING_EVENT_SELECT =
+  "id, slug, title, category, event_date, description, image_url, place, time_range, participants_count_label, community_focus, focus_tag, academic_year, report_sections, closing_line";
 
 function cleanNullableText(value: string | null | undefined): string | null {
   if (typeof value !== "string") return null;
@@ -180,11 +242,23 @@ export function mapReportSections(
   return ordered;
 }
 
-export function resolveReportCategory(report: Pick<RawReportInput, "number" | "slug">): ReportEventCategory {
+export function resolveReportCategory(
+  report: Pick<RawReportInput, "number" | "slug" | "category">
+): ReportEventCategory {
+  if (typeof report.category === "string" && report.category.trim() !== "") {
+    const candidate = report.category.trim() as ReportEventCategory;
+    if (!ALLOWED_EVENT_CATEGORIES.has(candidate)) {
+      throw new Error(
+        `Invalid event category "${candidate}" for report ${report.slug}.`
+      );
+    }
+    return candidate;
+  }
+
   const category = REPORT_CATEGORY_BY_NUMBER[report.number];
   if (!category) {
     throw new Error(
-      `Unsupported report number ${report.number} (${report.slug}). Explicit category mapping is required.`
+      `Unsupported report number ${report.number} (${report.slug}). Add "category" to the report entry or update category mapping.`
     );
   }
   return category;
@@ -209,10 +283,78 @@ export function mapReportToEventInsert(
     participants_count_label: cleanNullableText(report.participants_count_label),
     community_focus: cleanNullableText(report.community_focus),
     focus_tag: cleanNullableText(report.focus_tag),
-    academic_year: cleanNullableText(report.academic_year) ?? cleanNullableText(fallbackAcademicYear),
+    academic_year:
+      cleanNullableText(report.academic_year) ?? cleanNullableText(fallbackAcademicYear),
     report_sections: mapReportSections(report.sections),
     closing_line: cleanNullableText(report.closing_line),
   };
+}
+
+/**
+ * Computes non-destructive report field updates for an attached event:
+ * fills only NULL/blank fields on the existing event, never overwriting id,
+ * title, event_date, category, or non-empty report values.
+ */
+export function computeEmptyAttachPatch(
+  existing: ExistingEventRow,
+  mapped: MappedReportEvent
+): {
+  patch: Partial<AttachableReportFields>;
+  filledFields: string[];
+  preservedFields: string[];
+  differences: string[];
+} {
+  const patch: Partial<AttachableReportFields> = {};
+  const filledFields: string[] = [];
+  const preservedFields: string[] = [];
+  const differences: string[] = [];
+
+  const existingTitle = existing.title?.trim() || "";
+  if (existingTitle !== mapped.title) {
+    differences.push(
+      `title differs: DB="${existingTitle}" vs report="${mapped.title}" (kept existing)`
+    );
+  }
+
+  const existingDate = existing.event_date ? existing.event_date.slice(0, 10) : "";
+  if (existingDate !== mapped.event_date) {
+    differences.push(
+      `event_date differs: DB="${existingDate}" vs report="${mapped.event_date}" (kept existing)`
+    );
+  }
+
+  const existingCategory = existing.category?.trim() || "";
+  if (existingCategory && existingCategory !== mapped.category) {
+    differences.push(
+      `category differs: DB="${existingCategory}" vs report="${mapped.category}" (kept existing)`
+    );
+  }
+
+  for (const field of ATTACHABLE_STRING_FIELDS) {
+    const incomingValue = mapped[field];
+    if (!incomingValue) continue;
+    const currentRaw = existing[field];
+    const currentValue = typeof currentRaw === "string" ? currentRaw.trim() : "";
+    if (!currentValue) {
+      patch[field] = incomingValue;
+      filledFields.push(field);
+    } else {
+      preservedFields.push(field);
+    }
+  }
+
+  if (mapped.report_sections.length > 0) {
+    const hasExistingSections =
+      Array.isArray(existing.report_sections) && existing.report_sections.length > 0;
+    if (!hasExistingSections) {
+      patch.report_sections = mapped.report_sections;
+      filledFields.push("report_sections");
+    } else {
+      preservedFields.push("report_sections");
+    }
+  }
+
+  return { patch, filledFields, preservedFields, differences };
 }
 
 /**
@@ -250,18 +392,72 @@ export function extractSupabaseProjectRef(supabaseUrl: string): string {
 export function parseCliArgs(argv: string[]): ImportCliOptions {
   let dryRun = false;
   let confirmProject: string | null = null;
+  let file = DEFAULT_REPORTS_FILE;
 
   for (const arg of argv) {
     if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg.startsWith("--confirm-project=")) {
       confirmProject = arg.slice("--confirm-project=".length).trim() || null;
+    } else if (arg.startsWith("--file=")) {
+      const value = arg.slice("--file=".length).trim();
+      if (!value) {
+        throw new Error("--file= requires a non-empty file name or path.");
+      }
+      file = value;
     } else if (arg.trim()) {
       throw new Error(`Unknown CLI argument: ${arg}`);
     }
   }
 
-  return { dryRun, confirmProject };
+  return { dryRun, confirmProject, file };
+}
+
+export function resolveReportsFilePath(
+  fileArg: string,
+  cwd = process.cwd()
+): string {
+  const trimmed = fileArg.trim();
+  const dataDir = path.resolve(cwd, "data/report-import");
+  const candidate =
+    trimmed.includes("/") || trimmed.includes("\\")
+      ? path.resolve(cwd, trimmed)
+      : path.resolve(dataDir, trimmed);
+
+  if (path.extname(candidate).toLowerCase() !== ".json") {
+    throw new Error(`Reports file must be a .json file: ${trimmed}`);
+  }
+  return candidate;
+}
+
+export function loadAttachMap(attachMapPath: string): AttachMap {
+  if (!fs.existsSync(attachMapPath)) {
+    return {};
+  }
+  const raw = JSON.parse(fs.readFileSync(attachMapPath, "utf8")) as unknown;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error(`attach-map.json must be a JSON object mapping slug -> event_id.`);
+  }
+
+  const record = raw as Record<string, unknown>;
+  const source =
+    typeof record.attachments === "object" &&
+    record.attachments !== null &&
+    !Array.isArray(record.attachments)
+      ? (record.attachments as Record<string, unknown>)
+      : record;
+
+  const out: AttachMap = {};
+  for (const [slug, val] of Object.entries(source)) {
+    if (slug.startsWith("_")) continue;
+    if (typeof val !== "string" || !val.trim()) {
+      throw new Error(
+        `Invalid attach-map entry for "${slug}": expected non-empty event UUID string.`
+      );
+    }
+    out[slug.trim()] = val.trim();
+  }
+  return out;
 }
 
 export function validateImportEnvironment(env: Record<string, string | undefined>): {
@@ -402,7 +598,7 @@ export function createSupabaseImportDatabase(
     async findEventBySlug(slug: string): Promise<ExistingEventRow | null> {
       const { data, error } = await client
         .from("events")
-        .select("id, slug, title, image_url")
+        .select(EXISTING_EVENT_SELECT)
         .eq("slug", slug)
         .maybeSingle();
       if (error) {
@@ -411,16 +607,43 @@ export function createSupabaseImportDatabase(
       return (data as ExistingEventRow | null) ?? null;
     },
 
+    async findEventById(id: string): Promise<ExistingEventRow | null> {
+      const { data, error } = await client
+        .from("events")
+        .select(EXISTING_EVENT_SELECT)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) {
+        throw new Error(`Failed looking up event id "${id}": ${error.message}`);
+      }
+      return (data as ExistingEventRow | null) ?? null;
+    },
+
     async insertEvent(event: MappedReportEvent): Promise<ExistingEventRow> {
       const { data, error } = await client
         .from("events")
         .insert([event])
-        .select("id, slug, title, image_url")
+        .select(EXISTING_EVENT_SELECT)
         .single();
       if (error || !data) {
-        throw new Error(`Failed inserting event "${event.slug}": ${error?.message || "no data"}`);
+        throw new Error(
+          `Failed inserting event "${event.slug}": ${error?.message || "no data"}`
+        );
       }
       return data as ExistingEventRow;
+    },
+
+    async fillEmptyReportFields(
+      eventId: string,
+      patch: Partial<AttachableReportFields>
+    ): Promise<void> {
+      if (Object.keys(patch).length === 0) return;
+      const { error } = await client.from("events").update(patch).eq("id", eventId);
+      if (error) {
+        throw new Error(
+          `Failed filling empty report fields for event ${eventId}: ${error.message}`
+        );
+      }
     },
 
     async listEventImages(eventId: string): Promise<ExistingEventImageRow[]> {
@@ -438,7 +661,9 @@ export function createSupabaseImportDatabase(
     async insertEventImage(row): Promise<void> {
       const { error } = await client.from("event_images").insert([row]);
       if (error) {
-        throw new Error(`Failed inserting event_image (${row.public_id}): ${error.message}`);
+        throw new Error(
+          `Failed inserting event_image (${row.public_id}): ${error.message}`
+        );
       }
     },
 
@@ -457,20 +682,25 @@ export function createSupabaseImportDatabase(
 
 export type ImportSummary = {
   dryRun: boolean;
+  sourceFile: string;
   supabaseProjectRef: string;
   cloudinaryCloudName: string;
   cloudinaryFolder: string;
   eventsToCreate: number;
+  eventsToAttach: number;
   eventsExistingSkipped: number;
   photosToUpload: number;
   photosExistingSkipped: number;
   coverImagesToSet: number;
+  differences: string[];
+  knownIssues: string[];
 };
 
 export async function runImportReports(params: {
   options: ImportCliOptions;
   reportsFile: RawReportsFile;
   imagesDir: string;
+  attachMap?: AttachMap;
   envConfig: ReturnType<typeof validateImportEnvironment>;
   db: ImportReportDatabase;
   uploader?: ImportCloudinaryUploader;
@@ -478,10 +708,12 @@ export async function runImportReports(params: {
 }): Promise<ImportSummary> {
   const log = params.log ?? ((line: string) => console.log(line));
   const uploader = params.uploader ?? uploadToCloudinary;
-  const { dryRun, confirmProject } = params.options;
+  const attachMap = params.attachMap ?? {};
+  const { dryRun, confirmProject, file } = params.options;
   const { supabaseProjectRef, cloudName, apiKey, apiSecret } = params.envConfig;
 
   log(`Mode: ${dryRun ? "DRY RUN (no Cloudinary or database writes)" : "LIVE IMPORT"}`);
+  log(`Source file: ${file}`);
   log(`Target Supabase project ref: ${supabaseProjectRef}`);
   log(`Target Cloudinary cloud name: ${cloudName} (folder: ${REPORT_CLOUDINARY_FOLDER})`);
 
@@ -498,26 +730,83 @@ export async function runImportReports(params: {
     }
   }
 
+  // Verify every local photo exists and detect byte-identical duplicate photos
+  const hashOccurrences = new Map<string, Array<{ slug: string; file: string }>>();
+  for (const report of params.reportsFile.reports) {
+    for (const photo of report.photos ?? []) {
+      const fullPath = path.join(params.imagesDir, photo.file);
+      if (!fs.existsSync(fullPath)) {
+        throw new Error(`Missing local photo file for ${report.slug}: ${fullPath}`);
+      }
+      const digest = crypto
+        .createHash("sha256")
+        .update(fs.readFileSync(fullPath))
+        .digest("hex");
+      const list = hashOccurrences.get(digest) ?? [];
+      list.push({ slug: report.slug, file: photo.file });
+      hashOccurrences.set(digest, list);
+    }
+  }
+
+  const knownIssues: string[] = [];
+  for (const [digest, entries] of hashOccurrences.entries()) {
+    if (entries.length > 1) {
+      const formatted = entries.map((e) => `${e.file} (${e.slug})`).join(" and ");
+      knownIssues.push(
+        `Duplicate photo file content (sha256=${digest.slice(0, 12)}): ${formatted} are identical; both kept as requested.`
+      );
+    }
+  }
+
+  const missingTime = params.reportsFile.reports
+    .filter((r) => !cleanNullableText(r.time_range))
+    .map((r) => `#${r.number}`);
+  if (missingTime.length > 0) {
+    knownIssues.push(`Missing time_range on report(s): ${missingTime.join(", ")}.`);
+  }
+
+  const missingParticipants = params.reportsFile.reports
+    .filter((r) => !cleanNullableText(r.participants_count_label))
+    .map((r) => `#${r.number}`);
+  if (missingParticipants.length > 0) {
+    knownIssues.push(
+      `Missing participants_count_label on report(s): ${missingParticipants.join(", ")}.`
+    );
+  }
+
   let eventsToCreate = 0;
+  let eventsToAttach = 0;
   let eventsExistingSkipped = 0;
   let photosToUpload = 0;
   let photosExistingSkipped = 0;
   let coverImagesToSet = 0;
+  const differences: string[] = [];
 
   for (const report of params.reportsFile.reports) {
     const mapped = mapReportToEventInsert(report, params.reportsFile.academic_year);
     const photos = report.photos ?? [];
+    const mappedAttachId = attachMap[mapped.slug]?.trim() || null;
 
-    for (const photo of photos) {
-      const fullPath = path.join(params.imagesDir, photo.file);
-      if (!fs.existsSync(fullPath)) {
-        throw new Error(`Missing local photo file for ${mapped.slug}: ${fullPath}`);
+    let targetEvent: ExistingEventRow | null = null;
+    let isAttachMode = false;
+
+    if (mappedAttachId) {
+      if (!params.db.findEventById) {
+        throw new Error("Database adapter does not implement findEventById for attach-map.");
       }
+      targetEvent = await params.db.findEventById(mappedAttachId);
+      if (!targetEvent) {
+        throw new Error(
+          `Attach target event id="${mappedAttachId}" listed in attach-map.json for "${mapped.slug}" was not found.`
+        );
+      }
+      isAttachMode = true;
+    } else {
+      targetEvent = await params.db.findEventBySlug(mapped.slug);
     }
 
-    const existingEvent = await params.db.findEventBySlug(mapped.slug);
-    const existingImages = existingEvent
-      ? await params.db.listEventImages(existingEvent.id)
+    const existingImages = targetEvent
+      ? await params.db.listEventImages(targetEvent.id)
       : [];
 
     const existingPublicIds = new Set(existingImages.map((img) => img.public_id));
@@ -526,10 +815,57 @@ export async function runImportReports(params: {
         ? Math.max(...existingImages.map((img) => img.position)) + 1
         : 0;
 
-    if (existingEvent) {
+    if (isAttachMode && targetEvent) {
+      const attachPlan = computeEmptyAttachPatch(targetEvent, mapped);
+      const hasFieldChanges = attachPlan.filledFields.length > 0;
+      const pendingCount = photos.filter((photo) => {
+        const { fullPublicId } = buildDeterministicPhotoIds(mapped.slug, photo.file);
+        return !existingPublicIds.has(fullPublicId);
+      }).length;
+      const needsCover = !targetEvent.image_url && photos.length > 0;
+
+      for (const diff of attachPlan.differences) {
+        const line = `#${report.number} ${mapped.slug} -> ${targetEvent.id}: ${diff}`;
+        differences.push(line);
+      }
+
+      if (!hasFieldChanges && pendingCount === 0 && !needsCover) {
+        eventsExistingSkipped++;
+        log(
+          `[SKIP ATTACH] #${report.number} ${mapped.slug} -> existing event "${targetEvent.title}" (id=${targetEvent.id}; all mapped report fields and photos already present)`
+        );
+      } else {
+        eventsToAttach++;
+        log(
+          `[${dryRun ? "WOULD ATTACH EVENT" : "ATTACH EVENT"}] #${report.number} ${mapped.slug} -> "${targetEvent.title}" (id=${targetEvent.id})`
+        );
+      }
+
+      for (const diff of attachPlan.differences) {
+        log(`  [DIFF] ${diff}`);
+      }
+      if (attachPlan.filledFields.length > 0) {
+        log(
+          `  [${dryRun ? "WOULD FILL EMPTY FIELDS" : "FILL EMPTY FIELDS"}] ${attachPlan.filledFields.join(", ")}`
+        );
+      }
+      if (attachPlan.preservedFields.length > 0) {
+        log(`  [PRESERVED NON-EMPTY FIELDS] ${attachPlan.preservedFields.join(", ")}`);
+      }
+
+      if (!dryRun && attachPlan.filledFields.length > 0) {
+        if (!params.db.fillEmptyReportFields) {
+          throw new Error(
+            "Database adapter does not implement fillEmptyReportFields for attach-map."
+          );
+        }
+        await params.db.fillEmptyReportFields(targetEvent.id, attachPlan.patch);
+        log(`  -> Updated empty report fields on ${targetEvent.id}`);
+      }
+    } else if (targetEvent) {
       eventsExistingSkipped++;
       log(
-        `[SKIP EVENT] #${report.number} ${mapped.slug} already exists (id=${existingEvent.id}; existing event fields preserved)`
+        `[SKIP EVENT] #${report.number} ${mapped.slug} already exists (id=${targetEvent.id}; existing event fields preserved)`
       );
     } else {
       eventsToCreate++;
@@ -551,13 +887,13 @@ export async function runImportReports(params: {
       );
     }
 
-    let createdEvent = existingEvent;
-    if (!dryRun && !createdEvent) {
-      createdEvent = await params.db.insertEvent(mapped);
-      log(`  -> Inserted event id=${createdEvent.id}`);
+    let resolvedEvent = targetEvent;
+    if (!dryRun && !resolvedEvent) {
+      resolvedEvent = await params.db.insertEvent(mapped);
+      log(`  -> Inserted event id=${resolvedEvent.id}`);
     }
 
-    let firstPhotoUrl = existingEvent?.image_url ?? null;
+    let firstPhotoUrl = targetEvent?.image_url ?? null;
 
     for (const photo of photos) {
       const { publicIdLeaf, fullPublicId } = buildDeterministicPhotoIds(
@@ -580,8 +916,8 @@ export async function runImportReports(params: {
         continue;
       }
 
-      if (!createdEvent) {
-        throw new Error(`Internal error: missing createdEvent for ${mapped.slug}`);
+      if (!resolvedEvent) {
+        throw new Error(`Internal error: missing resolvedEvent for ${mapped.slug}`);
       }
 
       const uploaded = await uploader({
@@ -594,7 +930,7 @@ export async function runImportReports(params: {
       });
 
       await params.db.insertEventImage({
-        event_id: createdEvent.id,
+        event_id: resolvedEvent.id,
         url: uploaded.url,
         public_id: uploaded.public_id,
         width: uploaded.width ?? photo.width ?? null,
@@ -609,19 +945,36 @@ export async function runImportReports(params: {
       }
     }
 
-    if (!existingEvent?.image_url && photos.length > 0) {
+    if (!targetEvent?.image_url && photos.length > 0) {
       coverImagesToSet++;
       if (dryRun) {
         log(`  [WOULD SET COVER] events.image_url -> first uploaded photo (${photos[0].file})`);
-      } else if (createdEvent && firstPhotoUrl) {
-        await params.db.setCoverImageIfEmpty(createdEvent.id, firstPhotoUrl);
-        log(`  -> Set cover events.image_url for ${createdEvent.id}`);
+      } else if (resolvedEvent && firstPhotoUrl) {
+        await params.db.setCoverImageIfEmpty(resolvedEvent.id, firstPhotoUrl);
+        log(`  -> Set cover events.image_url for ${resolvedEvent.id}`);
       }
     }
   }
 
   log("");
+  log("=== Differences (Preserved, Never Applied) ===");
+  if (differences.length === 0) {
+    log("None.");
+  } else {
+    for (const diff of differences) log(`- ${diff}`);
+  }
+
+  log("");
+  log("=== Known Issues ===");
+  if (knownIssues.length === 0) {
+    log("None.");
+  } else {
+    for (const issue of knownIssues) log(`- ${issue}`);
+  }
+
+  log("");
   log("=== Summary ===");
+  log(`Events to attach: ${eventsToAttach}`);
   log(`Events to create: ${eventsToCreate}`);
   log(`Events already present (skipped/preserved): ${eventsExistingSkipped}`);
   log(`Photos to upload: ${photosToUpload}`);
@@ -630,14 +983,18 @@ export async function runImportReports(params: {
 
   return {
     dryRun,
+    sourceFile: file,
     supabaseProjectRef,
     cloudinaryCloudName: cloudName,
     cloudinaryFolder: REPORT_CLOUDINARY_FOLDER,
     eventsToCreate,
+    eventsToAttach,
     eventsExistingSkipped,
     photosToUpload,
     photosExistingSkipped,
     coverImagesToSet,
+    differences,
+    knownIssues,
   };
 }
 
@@ -645,7 +1002,8 @@ async function main() {
   const options = parseCliArgs(process.argv.slice(2));
   const envConfig = validateImportEnvironment(process.env);
   const dataDir = path.resolve(process.cwd(), "data/report-import");
-  const reportsPath = path.join(dataDir, "reports.json");
+  const reportsPath = resolveReportsFilePath(options.file, process.cwd());
+  const attachMapPath = path.join(dataDir, "attach-map.json");
   const imagesDir = path.join(dataDir, "images");
 
   if (!fs.existsSync(reportsPath)) {
@@ -653,12 +1011,17 @@ async function main() {
   }
 
   const reportsFile = JSON.parse(fs.readFileSync(reportsPath, "utf8")) as RawReportsFile;
+  const attachMap = loadAttachMap(attachMapPath);
   const db = createSupabaseImportDatabase(envConfig.supabaseUrl, envConfig.serviceRoleKey);
 
   await runImportReports({
-    options,
+    options: {
+      ...options,
+      file: path.relative(process.cwd(), reportsPath) || options.file,
+    },
     reportsFile,
     imagesDir,
+    attachMap,
     envConfig,
     db,
   });
