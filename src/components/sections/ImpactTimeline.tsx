@@ -64,19 +64,39 @@ export function ImpactTimeline({ events }: { events: EventWithGallerySummary[] }
                         isEven ? "md:pr-12 md:text-right" : "md:pl-12 md:ml-auto"
                       )}>
                         <div className={cn(
-                          "flex flex-col space-y-3 bg-white p-6 rounded-2xl border border-[#FF8DA1]/30 shadow-sm group-hover:shadow-xl group-hover:border-[#FF8DA1] group-hover:-translate-y-1 active:scale-95 transition-all duration-300 cursor-pointer relative overflow-hidden",
+                          "flex flex-col space-y-3 bg-white p-5 md:p-6 rounded-2xl border border-[#FF8DA1]/30 shadow-sm group-hover:shadow-xl group-hover:border-[#FF8DA1] group-hover:-translate-y-1 active:scale-95 transition-all duration-300 cursor-pointer relative overflow-hidden",
                           isEven ? "md:items-end" : "md:items-start"
                         )}>
                           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#FFF0F5]/50 to-white opacity-80" />
-                          <div className={cn("relative z-10 flex flex-col gap-3", isEven ? "md:items-end" : "md:items-start")}>
+                          <div className={cn("relative z-10 flex w-full flex-col gap-3", isEven ? "md:items-end" : "md:items-start")}>
+                            {item.image_url?.trim() && (
+                              <div className="relative w-full h-40 md:h-44 rounded-xl overflow-hidden bg-[#FFF0F5] shadow-inner">
+                                <EventPhoto
+                                  src={item.image_url}
+                                  alt={`${item.title} — Sunday Visit photo`}
+                                  title={item.title}
+                                  width={item.cover_width}
+                                  height={item.cover_height}
+                                  layout="fill"
+                                  sizes="(max-width: 768px) 100vw, 384px"
+                                  imgClassName="transition-transform duration-300 group-hover:scale-105"
+                                />
+                                <ExtraPhotosBadge
+                                  count={item.extra_image_count}
+                                  className="absolute bottom-2.5 right-2.5 bg-[#880E4F] text-white"
+                                />
+                              </div>
+                            )}
                             <div className={cn("flex items-center gap-2 flex-wrap", isEven ? "md:justify-end" : "md:justify-start")}>
                               <Badge variant="outline" className="text-[#880E4F] border-[#FF8DA1] bg-[#FFF0F5] w-fit">
                                 <time dateTime={item.event_date}>{item.event_date}</time>
                               </Badge>
-                              <ExtraPhotosBadge
-                                count={item.extra_image_count}
-                                className="bg-[#880E4F] text-white"
-                              />
+                              {!item.image_url?.trim() && (
+                                <ExtraPhotosBadge
+                                  count={item.extra_image_count}
+                                  className="bg-[#880E4F] text-white"
+                                />
+                              )}
                             </div>
                             <h3 className="text-xl md:text-2xl font-bold text-[#880E4F] font-[family-name:var(--font-heading)]">
                               {item.title}
