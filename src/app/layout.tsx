@@ -14,6 +14,7 @@ import {
   Oswald,
 } from "next/font/google";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 import { MotionProvider } from "@/components/shared/MotionProvider";
 
 const playfair = Playfair_Display({
@@ -146,6 +147,7 @@ export default function RootLayout({
           Skip to main content
         </a>
         <MotionProvider>{children}</MotionProvider>
+        <Analytics />
       </body>
     </html>
   );
