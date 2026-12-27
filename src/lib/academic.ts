@@ -17,6 +17,8 @@ export const STUDENT_COURSES = [
   "B.Sc",
   "B.Com",
   "MBA",
+  "BA LLB",
+  "BBA LLB",
   "Other",
 ] as const;
 
@@ -30,7 +32,14 @@ export const COURSE_DURATIONS: Record<string, number> = {
   "B.Sc": 3,
   "B.Com": 3,
   MBA: 2,
+  "BA LLB": 5,
+  "BBA LLB": 5,
   Other: 3,
+};
+
+export const COURSE_MIN_START_YEAR: Record<string, number> = {
+  "BA LLB": 2024,
+  "BBA LLB": 2024,
 };
 
 export const STUDENT_WINGS = [
@@ -165,10 +174,14 @@ export function generateBatchOptions(
   const currentAcademicStart = getCurrentAcademicStartYear(options);
   const extraAlumni = options?.includeAlumniYears ?? 1;
   const totalCohorts = duration + extraAlumni;
+  const minStartYear = COURSE_MIN_START_YEAR[course];
 
   const batches: string[] = [];
   for (let i = 0; i < totalCohorts; i++) {
     const startYear = currentAcademicStart - i;
+    if (minStartYear !== undefined && startYear < minStartYear) {
+      continue;
+    }
     const endYear = startYear + duration;
     batches.push(`${startYear}-${endYear}`);
   }

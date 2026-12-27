@@ -19,6 +19,7 @@ import {
 import {
   calculateAcademicYearLabel,
   generateBatchOptions,
+  isValidQid,
   QID_LENGTH,
   sanitizeQidInput,
   STUDENT_COURSES,
@@ -70,6 +71,11 @@ export function CompleteProfileForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (!isValidQid(qid)) {
+      setErrorMsg("QID must be exactly 8 numeric digits.");
+      return;
+    }
 
     const phoneCheck = isValidIndianMobile(phoneNumber);
     if (!phoneCheck.valid) {

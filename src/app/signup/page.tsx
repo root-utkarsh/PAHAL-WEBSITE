@@ -20,6 +20,7 @@ import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import {
   calculateAcademicYearLabel,
   generateBatchOptions,
+  isValidQid,
   QID_LENGTH,
   sanitizeQidInput,
   STUDENT_COURSES,
@@ -64,6 +65,11 @@ export default function SignupPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (!isValidQid(qid)) {
+      setErrorMsg("QID must be exactly 8 numeric digits.");
+      return;
+    }
 
     const phoneCheck = isValidIndianMobile(phoneNumber);
     if (!phoneCheck.valid) {

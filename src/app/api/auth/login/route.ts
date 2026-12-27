@@ -79,6 +79,7 @@ export async function POST(request: Request) {
           {
             error:
               "Please confirm your email address using the link sent to your inbox before logging in.",
+            needsEmailConfirmation: true,
           },
           { status: 401 }
         );

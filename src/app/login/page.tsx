@@ -1,17 +1,17 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { Loader2, ArrowLeft, IdCard, Mail } from "lucide-react";
+import { Loader2, ArrowLeft, IdCard, Mail, MailCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
-import { QID_LENGTH, sanitizeQidInput } from "@/lib/academic";
+import { isValidQid, QID_LENGTH, sanitizeQidInput } from "@/lib/academic";
 
 function LoginFormContent() {
   const [mode, setMode] = useState<"qid" | "email">("qid");
@@ -19,8 +19,21 @@ function LoginFormContent() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const errParam = searchParams.get("error");
   const urlErrorMsg =
@@ -31,8 +44,16 @@ function LoginFormContent() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMsg("");
+    setNeedsEmailConfirmation(false);
+    setResendFeedback(null);
+
+    if (mode === "qid" && !isValidQid(identifier)) {
+      setErrorMsg("QID must be exactly 8 numeric digits.");
+      return;
+    }
+
+    setIsLoading(true);
 
     try {
       const nextParam = searchParams.get("next");
@@ -50,6 +71,7 @@ function LoginFormContent() {
 
       if (!res.ok) {
         setErrorMsg(data.error || "Invalid credentials.");
+        setNeedsEmailConfirmation(Boolean(data.needsEmailConfirmation));
         setIsLoading(false);
         return;
       }
@@ -59,6 +81,43 @@ function LoginFormContent() {
     } catch {
       setErrorMsg("An unexpected error occurred. Please try again.");
       setIsLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const trimmed = identifier.trim();
+    if (!trimmed || resendingConfirmation || resendCooldown > 0) return;
+
+    setResendingConfirmation(true);
+    setResendFeedback(null);
+    try {
+      const res = await fetch("/api/auth/resend-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendFeedback({
+          type: "err",
+          text: data.error || "Could not resend confirmation email.",
+        });
+      } else {
+        setResendCooldown(60);
+        setResendFeedback({
+          type: "ok",
+          text:
+            data.message ||
+            "Confirmation link sent. Please check your inbox and spam folder.",
+        });
+      }
+    } catch {
+      setResendFeedback({
+        type: "err",
+        text: "Network error while resending confirmation email.",
+      });
+    } finally {
+      setResendingConfirmation(false);
     }
   };
 
@@ -107,6 +166,8 @@ function LoginFormContent() {
                 setMode(v === "email" ? "email" : "qid");
                 setIdentifier("");
                 setErrorMsg("");
+                setNeedsEmailConfirmation(false);
+                setResendFeedback(null);
               }}
             >
               <TabsList className="grid w-full grid-cols-2 bg-[#FFF0F5]">
@@ -136,11 +197,15 @@ function LoginFormContent() {
                   title={mode === "qid" ? "QID must be exactly 8 numeric digits" : undefined}
                   placeholder={mode === "qid" ? "e.g. 25010123" : "you@quantumuniversity.edu.in"}
                   value={identifier}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setIdentifier(
                       mode === "qid" ? sanitizeQidInput(e.target.value) : e.target.value
-                    )
-                  }
+                    );
+                    if (needsEmailConfirmation) {
+                      setNeedsEmailConfirmation(false);
+                      setResendFeedback(null);
+                    }
+                  }}
                   required
                   autoComplete={mode === "email" ? "email" : "username"}
                   aria-invalid={Boolean(activeErrorMsg) || undefined}
@@ -179,10 +244,47 @@ function LoginFormContent() {
                   id="login-error"
                   role="alert"
                   aria-live="polite"
-                  className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-red-700 text-sm text-center"
+                  className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-red-700 text-sm text-center space-y-2"
                 >
-                  {activeErrorMsg}
+                  <p>{activeErrorMsg}</p>
+                  {needsEmailConfirmation && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={resendingConfirmation || resendCooldown > 0}
+                      onClick={handleResendConfirmation}
+                      className="w-full rounded-lg border-red-300 bg-white text-[#880E4F] hover:bg-[#FFF0F5]"
+                    >
+                      {resendingConfirmation ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          Sending link...
+                        </>
+                      ) : resendCooldown > 0 ? (
+                        `Resend confirmation email (${resendCooldown}s)`
+                      ) : (
+                        <>
+                          <MailCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Resend confirmation email
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
+              )}
+
+              {resendFeedback && (
+                <p
+                  role="status"
+                  className={`rounded-xl px-3 py-2 text-xs text-center border ${
+                    resendFeedback.type === "ok"
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-red-50 border-red-200 text-red-700"
+                  }`}
+                >
+                  {resendFeedback.text}
+                </p>
               )}
 
               <Button
