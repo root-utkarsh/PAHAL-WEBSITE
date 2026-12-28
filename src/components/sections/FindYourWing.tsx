@@ -1,13 +1,13 @@
 'use client';
 
 import { motion, useReducedMotion } from 'motion/react';
-import { Camera, Code2, Truck } from 'lucide-react';
+import { Camera, Code2, Briefcase, Palette } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 export type WingOption = {
-  id: 'media' | 'tech' | 'logistics';
-  department: 'media' | 'tech' | 'logistics';
+  id: 'media' | 'tech' | 'management' | 'arts';
+  department: 'media' | 'tech' | 'management' | 'arts';
   title: string;
   subtitle: string;
   description: string;
@@ -37,14 +37,24 @@ export const WINGS: WingOption[] = [
     icon: Code2,
   },
   {
-    id: 'logistics',
-    department: 'logistics',
-    title: 'Logistics Wing',
+    id: 'management',
+    department: 'management',
+    title: 'Management Wing',
     subtitle: 'Operations & Coordination',
     description:
-      'Coordinate Shyam Ji Auditorium setups, drive supplies, transportation, and on-ground execution for every PAHAL event.',
-    activities: ['Shyam Ji Auditorium', 'Supply Drives', 'On-Ground Ops'],
-    icon: Truck,
+      'Plan and coordinate event operations, Shyam Ji Auditorium setups, supply drives, and on-ground execution for PAHAL.',
+    activities: ['Event Planning', 'Shyam Ji Auditorium', 'On-Ground Ops'],
+    icon: Briefcase,
+  },
+  {
+    id: 'arts',
+    department: 'arts',
+    title: 'Arts Wing',
+    subtitle: 'Craft, Decor & Stage',
+    description:
+      'Create handmade crafts, stage backdrops, props, and visual installations for Ankuran and community initiatives.',
+    activities: ['Stage & Decor', 'Artwork & Crafts', 'Ankuran Setups'],
+    icon: Palette,
   },
 ];
 
@@ -118,7 +128,7 @@ export function FindYourWing() {
             Find Your Wing
           </h2>
           <p className="text-lg text-[#880E4F]/75 font-sans max-w-2xl mx-auto">
-            Match your passion and skills with one of PAHAL&apos;s three specialized wings and jump straight into volunteering.
+            Match your passion and skills with one of PAHAL&apos;s four specialized wings and jump straight into volunteering.
           </p>
         </motion.div>
 
@@ -127,7 +137,7 @@ export function FindYourWing() {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-60px' }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
         >
           {WINGS.map((wing) => {
             const Icon = wing.icon;

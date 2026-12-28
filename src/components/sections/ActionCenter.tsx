@@ -19,13 +19,15 @@ interface ActionCenterProps {
 const WING_TO_DEPARTMENT: Record<string, string> = {
   media: 'media',
   tech: 'tech',
-  logistics: 'logistics',
+  management: 'management',
+  arts: 'arts',
 }
 
 const DEPARTMENT_LABELS: Record<string, string> = {
   media: 'Media Wing — Creative & Storytelling',
   tech: 'Tech Wing — Web & Digital Ops',
-  logistics: 'Logistics Wing — Operations & Coordination',
+  management: 'Management Wing — Operations & Coordination',
+  arts: 'Arts Wing — Craft, Decor & Stage',
 }
 
 function FieldError({ id, fieldErrors }: { id: string; fieldErrors: Record<string, string> }) {
@@ -466,7 +468,8 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         <SelectContent>
                           <SelectItem value="media">Media Wing — Creative &amp; Storytelling</SelectItem>
                           <SelectItem value="tech">Tech Wing — Web &amp; Digital Ops</SelectItem>
-                          <SelectItem value="logistics">Logistics Wing — Operations &amp; Coordination</SelectItem>
+                          <SelectItem value="management">Management Wing — Operations &amp; Coordination</SelectItem>
+                          <SelectItem value="arts">Arts Wing — Craft, Decor &amp; Stage</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
