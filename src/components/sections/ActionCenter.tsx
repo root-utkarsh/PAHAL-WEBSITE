@@ -400,6 +400,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         <Input
                           id="v-name"
                           name="name"
+                          maxLength={120}
                           required
                           onChange={() => clearFieldError('v-name')}
                           {...fieldErrorProps('v-name')}
@@ -413,6 +414,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           id="v-email"
                           name="email"
                           type="email"
+                          maxLength={254}
                           required
                           onChange={() => clearFieldError('v-email')}
                           {...fieldErrorProps('v-email')}
@@ -507,6 +509,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                       <Textarea
                         id="v-message"
                         name="message"
+                        maxLength={2000}
                         required
                         onChange={() => clearFieldError('v-message')}
                         {...fieldErrorProps('v-message')}
@@ -528,6 +531,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         <Input
                           id="r-name"
                           name="name"
+                          maxLength={120}
                           required
                           onChange={() => clearFieldError('r-name')}
                           {...fieldErrorProps('r-name')}
@@ -541,6 +545,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           id="r-email"
                           name="email"
                           type="email"
+                          maxLength={254}
                           required
                           onChange={() => clearFieldError('r-email')}
                           {...fieldErrorProps('r-email')}
@@ -593,6 +598,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                       <Textarea
                         id="r-review"
                         name="review"
+                        maxLength={2000}
                         required
                         onChange={() => clearFieldError('r-review')}
                         {...fieldErrorProps('r-review')}
@@ -644,6 +650,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                           <Input
                             id="ev-name"
                             name="name"
+                            maxLength={120}
                             required
                             onChange={() => clearFieldError('ev-name')}
                             {...fieldErrorProps('ev-name')}
@@ -657,6 +664,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                             id="ev-email"
                             name="email"
                             type="email"
+                            maxLength={254}
                             required
                             onChange={() => clearFieldError('ev-email')}
                             {...fieldErrorProps('ev-email')}
@@ -731,6 +739,7 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         <Textarea
                           id="ev-message"
                           name="message"
+                          maxLength={2000}
                           required
                           onChange={() => clearFieldError('ev-message')}
                           {...fieldErrorProps('ev-message')}
