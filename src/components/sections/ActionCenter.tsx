@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { motion } from 'motion/react'
-import { CheckCircle2, Loader2, CalendarHeart } from 'lucide-react'
+import { CheckCircle2, Loader2, CalendarHeart, Star } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -61,6 +61,8 @@ function SubmitButton({ label, submitting }: { label: string; submitting: boolea
 export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) {
   const [activeTab, setActiveTab] = useState('volunteer')
   const [selectedDepartment, setSelectedDepartment] = useState('')
+  const [selectedRating, setSelectedRating] = useState<number>(0)
+  const [hoveredRating, setHoveredRating] = useState<number>(0)
   const [highlightDept, setHighlightDept] = useState(false)
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState('')
@@ -263,6 +265,8 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
     }
 
     setSubmitStatus('success')
+    setSelectedRating(0)
+    setHoveredRating(0)
     form.reset()
     setTimeout(() => setSubmitStatus('idle'), 3000)
   }
@@ -577,18 +581,59 @@ export function ActionCenter({ events: initialEvents = [] }: ActionCenterProps) 
                         <FieldError fieldErrors={fieldErrors} id="r-qid" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="r-rating" className="text-primary font-medium">Rating (1-5)</Label>
-                        <Input
+                        <span id="r-rating-label" className="text-sm leading-none text-primary font-medium block">
+                          Rating (1-5)
+                        </span>
+                        <input
                           id="r-rating"
+                          type="hidden"
                           name="rating"
-                          type="number"
-                          min="1"
-                          max="5"
-                          required
-                          onChange={() => clearFieldError('r-rating')}
-                          {...fieldErrorProps('r-rating')}
-                          className="input-glow border-primary/20 focus-visible:ring-primary font-sans max-w-[120px]"
+                          value={selectedRating || ''}
                         />
+                        <div
+                          role="radiogroup"
+                          aria-labelledby="r-rating-label"
+                          aria-invalid={Boolean(fieldErrors['r-rating']) || undefined}
+                          aria-describedby={fieldErrors['r-rating'] ? 'r-rating-error' : undefined}
+                          onMouseLeave={() => setHoveredRating(0)}
+                          className="flex items-center gap-1.5 h-10"
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => {
+                            const activeValue = hoveredRating || selectedRating
+                            const isFilled = star <= activeValue
+                            return (
+                              <button
+                                key={star}
+                                type="button"
+                                role="radio"
+                                aria-checked={selectedRating === star}
+                                aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+                                onClick={() => {
+                                  setSelectedRating(star)
+                                  clearFieldError('r-rating')
+                                }}
+                                onMouseEnter={() => setHoveredRating(star)}
+                                onFocus={() => setHoveredRating(star)}
+                                onBlur={() => setHoveredRating(0)}
+                                className="rounded-md p-1 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#880E4F]"
+                              >
+                                <Star
+                                  className={`h-6 w-6 transition-colors ${
+                                    isFilled
+                                      ? 'fill-[#880E4F] text-[#880E4F]'
+                                      : 'text-[#FF8DA1]/70 hover:text-[#880E4F]'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            )
+                          })}
+                          {selectedRating > 0 && (
+                            <span className="ml-2 text-sm font-medium text-[#880E4F] font-sans">
+                              {selectedRating}/5
+                            </span>
+                          )}
+                        </div>
                         <FieldError fieldErrors={fieldErrors} id="r-rating" />
                       </div>
                     </div>
