@@ -91,10 +91,18 @@ ALTER TABLE public.submissions
     )
   ) NOT VALID;
 
-ALTER TABLE public.submissions DROP CONSTRAINT IF EXISTS submissions_phone_length_check;
-ALTER TABLE public.submissions
-  ADD CONSTRAINT submissions_phone_length_check
-  CHECK (phone IS NULL OR char_length(phone) <= 20) NOT VALID;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'submissions' AND column_name = 'phone'
+  ) THEN
+    ALTER TABLE public.submissions DROP CONSTRAINT IF EXISTS submissions_phone_length_check;
+    ALTER TABLE public.submissions
+      ADD CONSTRAINT submissions_phone_length_check
+      CHECK (phone IS NULL OR char_length(phone) <= 20) NOT VALID;
+  END IF;
+END $$;
 
 ALTER TABLE public.submissions DROP CONSTRAINT IF EXISTS submissions_department_length_check;
 ALTER TABLE public.submissions
